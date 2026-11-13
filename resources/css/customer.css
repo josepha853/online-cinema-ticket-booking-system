@@ -1,0 +1,329 @@
+/* Modern Royal Cinema Dashboard Theme matching uploaded design */
+:root {
+    --royal-bg: #0d111a;
+    --royal-card: #151b26;
+    --royal-card-hover: #1c2433;
+    --royal-border: rgba(255, 255, 255, 0.08);
+    --royal-accent: #f5b942;
+    --royal-text: #f8fafc;
+    --royal-text-muted: #94a3b8;
+}
+
+.customer-dashboard {
+    padding-top: 32px;
+    padding-bottom: 70px;
+    color: var(--royal-text);
+    background:
+        linear-gradient(180deg, rgba(13, 17, 26, 0.92) 0%, rgba(13, 17, 26, 0.96) 100%),
+        url('/cinema_hall_bg.jpg') center top/cover fixed no-repeat;
+    min-height: calc(100vh - 68px);
+}
+
+.customer-hero-banner {
+    position: relative;
+    border-radius: 20px;
+    overflow: hidden;
+    margin-bottom: 24px;
+    background: linear-gradient(90deg, rgba(13, 17, 26, 0.94) 0%, rgba(13, 17, 26, 0.8) 45%, rgba(13, 17, 26, 0.25) 100%),
+        url('/cinema_hall_bg.jpg') right center/cover no-repeat;
+    border: 1px solid var(--royal-border);
+    padding: 36px 40px;
+    min-height: 200px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
+}
+
+.customer-hero-title {
+    font-size: clamp(26px, 3.2vw, 36px) !important;
+    font-weight: 800 !important;
+    color: #fff;
+    letter-spacing: -0.02em;
+}
+
+.customer-hero-title span {
+    color: #f5b942;
+}
+
+.customer-hero-sub {
+    color: #cbd5e1;
+    font-size: 1.05rem;
+    margin-top: 6px;
+}
+
+.customer-hero-bar {
+    width: 48px;
+    height: 4px;
+    background: #f5b942;
+    border-radius: 2px;
+    margin-top: 14px;
+}
+
+.customer-dashboard-layout {
+    display: grid;
+    grid-template-columns: 250px minmax(0, 1fr);
+    align-items: start;
+    gap: 24px;
+}
+
+.customer-sidebar {
+    position: sticky;
+    top: 90px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 16px;
+    background: var(--royal-card);
+    border: 1px solid var(--royal-border);
+    border-radius: 18px;
+}
+
+.customer-sidebar-label {
+    margin: 8px 12px 10px !important;
+    color: #64748b;
+    font-size: 9px !important;
+    font-weight: 800 !important;
+    letter-spacing: 1.5px !important;
+    text-transform: uppercase;
+}
+
+.customer-nav-link.MuiButton-root {
+    min-height: 42px;
+    justify-content: flex-start;
+    padding: 8px 12px;
+    color: #94a3b8;
+    border-radius: 12px;
+    font-size: 13px;
+    font-weight: 600;
+    text-align: left;
+    text-transform: none;
+    transition: all 0.2s ease;
+}
+
+.customer-nav-link.MuiButton-root .MuiButton-startIcon {
+    margin-right: 12px;
+    color: inherit;
+}
+
+.customer-nav-link.MuiButton-root:hover {
+    color: #fff;
+    background: rgba(255, 255, 255, 0.05);
+}
+
+.customer-nav-link.MuiButton-root.active {
+    color: #11141d !important;
+    background: #f5b942 !important;
+    font-weight: 800;
+}
+
+.customer-nav-link.MuiButton-root.active .MuiButton-startIcon {
+    color: #11141d;
+}
+
+.customer-nav-count {
+    min-width: 20px;
+    height: 20px;
+    display: grid;
+    place-items: center;
+    margin-left: auto;
+    color: #fff;
+    background: #e11d48;
+    border-radius: 999px;
+    font-size: 10px;
+    font-weight: 800;
+}
+
+.customer-sidebar-divider.MuiDivider-root {
+    margin: 12px 0;
+    border-color: var(--royal-border);
+}
+
+.customer-summary-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 16px;
+    margin-bottom: 24px;
+}
+
+.customer-summary-card.MuiPaper-root {
+    background: var(--royal-card) !important;
+    border: 1px solid var(--royal-border) !important;
+    border-radius: 18px !important;
+    padding: 22px !important;
+    position: relative;
+    overflow: hidden;
+    transition: transform 0.2s ease, border-color 0.2s ease;
+}
+
+.customer-summary-card:hover {
+    transform: translateY(-2px);
+    border-color: rgba(245, 185, 66, 0.3) !important;
+}
+
+.customer-summary-icon {
+    width: 44px;
+    height: 44px;
+    border-radius: 12px;
+    display: grid;
+    place-items: center;
+    margin-bottom: 14px;
+}
+
+.customer-summary-icon.gold {
+    background: rgba(245, 185, 66, 0.15);
+    color: #f5b942;
+}
+
+.customer-summary-icon.blue {
+    background: rgba(56, 189, 248, 0.15);
+    color: #38bdf8;
+}
+
+.customer-summary-icon.green {
+    background: rgba(16, 185, 129, 0.15);
+    color: #34d399;
+}
+
+.customer-summary-icon.purple {
+    background: rgba(168, 85, 247, 0.15);
+    color: #c084fc;
+}
+
+.customer-summary-label {
+    font-size: 11px;
+    font-weight: 700;
+    color: #94a3b8;
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+    margin-bottom: 6px;
+}
+
+.customer-summary-value {
+    font-size: 2.1rem !important;
+    font-weight: 800 !important;
+    color: #fff;
+    line-height: 1.1;
+    letter-spacing: -0.02em;
+}
+
+.customer-summary-sparkline {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    height: 28px;
+    opacity: 0.7;
+    pointer-events: none;
+}
+
+.customer-panel.MuiPaper-root,
+.customer-list-card.MuiPaper-root,
+.customer-ticket-card.MuiPaper-root,
+.customer-favorite-card.MuiPaper-root {
+    color: #fff;
+    background: var(--royal-card) !important;
+    border: 1px solid var(--royal-border) !important;
+    border-radius: 18px !important;
+}
+
+.customer-section-heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin: 28px 0 16px 0;
+}
+
+.customer-section-heading h2 {
+    font-size: 1.2rem;
+    font-weight: 800;
+    color: #fff;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.customer-quick-action-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+    gap: 12px;
+}
+
+.customer-quick-btn {
+    background: rgba(255, 255, 255, 0.04) !important;
+    border: 1px solid var(--royal-border) !important;
+    border-radius: 14px !important;
+    padding: 16px 12px !important;
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: center !important;
+    gap: 8px !important;
+    color: #e2e8f0 !important;
+    text-transform: none !important;
+    font-weight: 700 !important;
+    font-size: 0.85rem !important;
+    transition: all 0.2s ease !important;
+}
+
+.customer-quick-btn:hover {
+    background: rgba(245, 185, 66, 0.1) !important;
+    border-color: rgba(245, 185, 66, 0.4) !important;
+    color: #f5b942 !important;
+    transform: translateY(-2px);
+}
+
+.customer-quick-btn.primary {
+    background: #f5b942 !important;
+    color: #11141d !important;
+    border-color: #f5b942 !important;
+}
+
+.customer-quick-btn.primary:hover {
+    background: #e0a32e !important;
+}
+
+.customer-booking-table {
+    width: 100%;
+}
+
+.customer-status-pill {
+    padding: 3px 10px;
+    border-radius: 999px;
+    font-size: 10px;
+    font-weight: 800;
+    text-transform: uppercase;
+}
+
+.customer-status-pill.valid,
+.customer-status-pill.confirmed {
+    background: rgba(16, 185, 129, 0.15);
+    color: #34d399;
+    border: 1px solid rgba(16, 185, 129, 0.3);
+}
+
+.customer-status-pill.pending {
+    background: rgba(245, 185, 66, 0.15);
+    color: #f5b942;
+    border: 1px solid rgba(245, 185, 66, 0.3);
+}
+
+.customer-status-pill.cancelled {
+    background: rgba(239, 68, 68, 0.15);
+    color: #f87171;
+    border: 1px solid rgba(239, 68, 68, 0.3);
+}
+
+@media (max-width: 1024px) {
+    .customer-summary-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 850px) {
+    .customer-dashboard-layout {
+        grid-template-columns: 1fr;
+    }
+    .customer-summary-grid {
+        grid-template-columns: 1fr;
+    }
+}

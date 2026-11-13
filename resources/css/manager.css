@@ -1,0 +1,201 @@
+.manager-shell {
+    display: flex;
+    min-height: 100vh;
+    background:
+        linear-gradient(180deg, rgba(16, 17, 20, 0.92) 0%, rgba(16, 17, 20, 0.97) 100%),
+        url('/cinema_hall_bg.jpg') center top/cover fixed no-repeat;
+    color: var(--app-text, #f4f2ee);
+}
+
+.manager-drawer-content {
+    width: 270px;
+    height: 100%;
+    padding: 22px 14px 28px;
+    background: var(--app-surface, #191a1f);
+    border-right: 1px solid var(--app-border, rgba(255, 255, 255, 0.07));
+    display: flex;
+    flex-direction: column;
+}
+
+.manager-brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 0 4px;
+    text-decoration: none;
+    color: var(--app-text, #f4f2ee);
+    margin-bottom: 24px;
+}
+
+.manager-brand-logo {
+    width: 48px;
+    height: 48px;
+    flex-shrink: 0;
+    border-radius: 9px;
+    object-fit: cover;
+}
+
+.manager-nav-label {
+    margin: 20px 9px 12px !important;
+    color: var(--app-text-secondary, #a5a6ad);
+    font-size: 9px !important;
+    font-weight: 800 !important;
+    letter-spacing: 1.5px !important;
+    text-transform: uppercase;
+}
+
+.manager-nav-item.MuiListItemButton-root {
+    min-height: 39px;
+    margin: 2px 0 !important;
+    padding: 5px 10px !important;
+    color: var(--app-text-secondary, #a5a6ad) !important;
+    border-radius: 9px !important;
+    transition: all 0.2s ease !important;
+}
+
+.manager-nav-item .MuiListItemIcon-root {
+    min-width: 34px;
+    color: inherit;
+}
+
+.manager-nav-item .MuiSvgIcon-root {
+    font-size: 19px;
+}
+
+.manager-nav-item .MuiListItemText-primary {
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.manager-nav-item:hover,
+.manager-nav-item.active {
+    color: var(--app-accent, #f5b942) !important;
+    background: rgba(245, 185, 66, 0.09) !important;
+}
+
+.manager-nav-item.active .MuiListItemIcon-root {
+    color: var(--app-accent, #f5b942) !important;
+}
+
+.manager-topbar.MuiAppBar-root {
+    z-index: 1201;
+    color: var(--app-text, #f4f2ee);
+    background: var(--app-header-bg, rgba(16, 17, 20, 0.88)) !important;
+    border-bottom: 1px solid var(--app-border, rgba(255, 255, 255, 0.07));
+    backdrop-filter: blur(18px);
+}
+
+.manager-toolbar.MuiToolbar-root {
+    min-height: 68px;
+    padding-left: 22px;
+    padding-right: 28px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+}
+
+.manager-topbar-spacer {
+    flex: 1;
+}
+
+.manager-user-name.MuiTypography-root {
+    margin-right: 16px;
+    color: var(--app-text-secondary, #a5a6ad);
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.manager-content {
+    flex: 1;
+    width: min(100%, 1400px);
+    margin: 0 auto;
+    padding: 34px clamp(20px, 3.2vw, 48px) 56px;
+}
+
+.manager-page-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
+    margin-bottom: 28px;
+    flex-wrap: wrap;
+}
+
+.manager-eyebrow {
+    font-size: 10px !important;
+    letter-spacing: 1.5px !important;
+    font-weight: 800 !important;
+    color: var(--app-accent, #f5b942) !important;
+    text-transform: uppercase;
+    margin-bottom: 4px;
+}
+
+.manager-page-title.MuiTypography-root {
+    margin-top: 4px;
+    color: var(--app-text, #f4f2ee);
+    font-size: clamp(28px, 3vw, 36px) !important;
+    font-weight: 800 !important;
+    letter-spacing: -1.4px;
+    line-height: 1.15;
+}
+
+.manager-page-caption.MuiTypography-root {
+    margin-top: 6px;
+    color: var(--app-text-secondary, #a5a6ad);
+    font-size: 13px;
+}
+
+.manager-metric-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+    gap: 14px;
+    margin-bottom: 32px;
+}
+
+.manager-metric-card.MuiPaper-root {
+    color: var(--app-text, #f4f2ee);
+    background: var(--app-surface, #191a1f) !important;
+    border: 1px solid var(--app-border, rgba(255, 255, 255, 0.07)) !important;
+    border-radius: 14px !important;
+    padding: 20px !important;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.manager-metric-label {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--app-text-secondary, #a5a6ad);
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+}
+
+.manager-metric-value.MuiTypography-root {
+    font-size: 2.2rem !important;
+    font-weight: 800 !important;
+    color: var(--app-accent, #f5b942) !important;
+    line-height: 1.1;
+    letter-spacing: -1px;
+}
+
+.manager-metric-footnote {
+    font-size: 12px;
+    color: var(--app-text-secondary, #a5a6ad);
+}
+
+.manager-glass-card.MuiPaper-root {
+    color: var(--app-text, #f4f2ee);
+    background: var(--app-surface, #191a1f) !important;
+    border: 1px solid var(--app-border, rgba(255, 255, 255, 0.07)) !important;
+    border-radius: 14px !important;
+    padding: 24px !important;
+}
+
+.manager-filter-bar {
+    display: flex;
+    gap: 14px;
+    align-items: center;
+    flex-wrap: wrap;
+    margin-bottom: 24px;
+}
