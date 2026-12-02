@@ -39,7 +39,6 @@ export interface CustomerPayment {
     payment_id: number;
     payment_reference: string | null;
     method: string;
-    payer_phone?: string | null;
     amount: string | number;
     currency: string;
     status: string;
@@ -89,8 +88,24 @@ export interface WalletSummary {
     updated_at: string | null;
 }
 
+export interface WalletTopUpResult {
+    transaction: WalletTransaction;
+    balance: string | number;
+    currency: string;
+    simulated: boolean;
+}
+
 export interface CustomerPaymentOptions {
-    demo_enabled: boolean;
+    card_enabled: boolean;
+    cash_enabled: boolean;
+}
+
+export interface CheckoutQuote {
+    subtotal: string | number;
+    promotion_discount: string | number;
+    booking_fee: string | number;
+    total: string | number;
+    currency: string;
 }
 
 export interface WalletTransaction {
@@ -179,8 +194,20 @@ export async function getWalletSummary(): Promise<WalletSummary> {
     return response.data.data;
 }
 
-export async function getCustomerPaymentOptions(): Promise<CustomerPaymentOptions> {
-    const response = await api.get<ApiResponse<CustomerPaymentOptions>>('/payment-options');
+export async function topUpCustomerWallet(amount: number, idempotencyKey: string): Promise<WalletTopUpResult> {
+    const response = await api.post<ApiResponse<WalletTopUpResult>>(
+        '/wallet/top-ups',
+        { amount },
+        { headers: { 'Idempotency-Key': idempotencyKey } },
+    );
+
+    return response.data.data;
+}
+
+export async function getCustomerPaymentOptions(showId: number): Promise<CustomerPaymentOptions> {
+    const response = await api.get<ApiResponse<CustomerPaymentOptions>>('/payment-options', {
+        params: { show_id: showId },
+    });
 
     return response.data.data;
 }
@@ -283,6 +310,12 @@ export async function getShowDetails(showId: number): Promise<ShowDetails> {
     return response.data.data;
 }
 
+export async function getCustomerBookingDetails(bookingId: number): Promise<CustomerBooking> {
+    const response = await api.get<ApiResponse<CustomerBooking>>(`/bookings/${bookingId}`);
+
+    return response.data.data;
+}
+
 export async function getShowSeats(showId: number): Promise<ShowSeatAvailability[]> {
     const response = await api.get<ApiResponse<ShowSeatAvailability[]>>(`/shows/${showId}/seats`);
 
@@ -317,41 +350,53 @@ export async function createCustomerBooking(
     return response.data.data;
 }
 
-export async function payCustomerBookingWithWallet(bookingId: number, idempotencyKey: string): Promise<void> {
-    await api.post(
+export async function quoteCustomerBooking(
+    showId: number,
+    items: { seat_id: number; ticket_type_id: number }[],
+    promotionCode: string,
+): Promise<CheckoutQuote> {
+    const response = await api.post<ApiResponse<CheckoutQuote>>(
+        `/shows/${showId}/booking-quotes`,
+        {
+            items,
+            ...(promotionCode ? { promotion_code: promotionCode } : {}),
+        },
+    );
+
+    return response.data.data;
+}
+
+export async function payCustomerBookingWithWallet(bookingId: number, idempotencyKey: string): Promise<CustomerBooking> {
+    const response = await api.post<ApiResponse<{ booking: CustomerBooking }>>(
         `/bookings/${bookingId}/payments`,
         { method: 'wallet' },
         { headers: { 'Idempotency-Key': idempotencyKey } },
     );
+
+    return response.data.data.booking;
 }
 
-export async function payCustomerBookingWithDemo(bookingId: number, idempotencyKey: string): Promise<void> {
-    await api.post(
+export async function payCustomerBookingWithCard(bookingId: number, idempotencyKey: string): Promise<CustomerBooking> {
+    const response = await api.post<ApiResponse<{ booking: CustomerBooking }>>(
         `/bookings/${bookingId}/payments`,
-        { method: 'demo' },
+        { method: 'card' },
         { headers: { 'Idempotency-Key': idempotencyKey } },
     );
+
+    return response.data.data.booking;
 }
 
-export async function payCustomerBookingWithMobileMoney(
+export async function reserveCustomerBookingForCash(
     bookingId: number,
-    method: 'mtn_momo' | 'airtel_money',
-    payerPhone: string,
     idempotencyKey: string,
-): Promise<CustomerPayment> {
-    const response = await api.post<ApiResponse<CustomerPayment>>(
+): Promise<CustomerBooking> {
+    const response = await api.post<ApiResponse<{ booking: CustomerBooking }>>(
         `/bookings/${bookingId}/payments`,
-        { method, payer_phone: payerPhone },
+        { method: 'cash' },
         { headers: { 'Idempotency-Key': idempotencyKey } },
     );
 
-    return response.data.data;
-}
-
-export async function getCustomerPaymentStatus(paymentId: number): Promise<CustomerPayment> {
-    const response = await api.get<ApiResponse<CustomerPayment>>(`/payments/${paymentId}`);
-
-    return response.data.data;
+    return response.data.data.booking;
 }
 
 export async function getTicketQr(ticketId: number): Promise<Blob> {

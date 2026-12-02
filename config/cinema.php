@@ -2,7 +2,6 @@
 
 return [
     'seat_hold_minutes' => max(1, (int) env('CINEMA_SEAT_HOLD_MINUTES', 10)),
-    'mobile_payment_hold_minutes' => min(30, max(1, (int) env('CINEMA_MOBILE_PAYMENT_HOLD_MINUTES', 10))),
     'show_buffer_minutes' => max(0, (int) env('CINEMA_SHOW_BUFFER_MINUTES', 15)),
     'checkout' => [
         'currency' => env('CINEMA_CURRENCY', 'RWF'),

@@ -94,7 +94,7 @@ export function ManagerStaffActivityPage() {
                                             <TableCell sx={{ color: '#e2e8f0' }}>
                                                 {new Date(item.checked_in_at).toLocaleString()}
                                             </TableCell>
-                                            <TableCell sx={{ color: '#fff', fontWeight: 700 }}>
+                                            <TableCell sx={{ color: 'text.primary', fontWeight: 700 }}>
                                                 {item.staff?.name || 'Staff User'}
                                                 <Typography variant="caption" display="block" sx={{ color: '#94a3b8' }}>
                                                     {item.staff?.email}

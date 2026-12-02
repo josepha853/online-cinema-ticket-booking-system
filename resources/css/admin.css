@@ -1,8 +1,8 @@
 .admin-shell {
     min-height: 100vh;
     background:
-        radial-gradient(ellipse at 86% 0, rgba(91, 73, 140, 0.1), transparent 30%),
-        var(--app-page);
+        linear-gradient(var(--app-backdrop-overlay), var(--app-backdrop-overlay)),
+        url() center / cover fixed no-repeat;
 }
 
 .admin-topbar.MuiAppBar-root {

@@ -45,7 +45,7 @@ function NavigationContent({ onNavigate }: { onNavigate: () => void }) {
             <Link to="/staff" className="staff-brand" onClick={onNavigate}>
                 <img src={projectLogo} alt="" className="staff-brand-logo" />
                 <span className="brand-name">
-                    Online Cinema
+                    CinemaBookingSystem
                     <span>Staff Operations</span>
                 </span>
             </Link>
@@ -91,7 +91,7 @@ export function StaffLayout() {
                         className="staff-mobile-menu"
                         aria-label="Open staff navigation"
                         onClick={() => setMobileOpen(true)}
-                        sx={{ display: { md: 'none' }, color: '#fff' }}
+                        sx={{ display: { md: 'none' }, color: 'text.primary' }}
                     >
                         <MenuRoundedIcon />
                     </IconButton>

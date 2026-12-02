@@ -91,7 +91,7 @@ export function ManagerTicketSalesPage() {
                                 <TableBody>
                                     {sales.map((row, idx) => (
                                         <TableRow key={idx} hover>
-                                            <TableCell sx={{ color: '#fff', fontWeight: 700 }}>
+                                            <TableCell sx={{ color: 'text.primary', fontWeight: 700 }}>
                                                 {row.movie_title}
                                             </TableCell>
                                             <TableCell sx={{ color: '#e2e8f0' }}>

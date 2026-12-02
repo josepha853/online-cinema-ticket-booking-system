@@ -6,6 +6,7 @@ use App\Models\Show;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Mail;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
@@ -44,6 +45,31 @@ class CatalogApiTest extends TestCase
             ->assertOk()
             ->assertJsonCount(0, 'data')
             ->assertJsonPath('meta.total', 0);
+
+        $show = Show::query()->firstOrFail();
+        $this->getJson("/api/v1/catalog/shows/{$show->getKey()}")
+            ->assertOk()
+            ->assertJsonPath('data.auditorium.active_layout.layout_data.rows.0.label', 'A');
+    }
+
+    public function test_public_catalog_exposes_available_filter_options_and_filters_by_theater_and_showtime(): void
+    {
+        $this->seed();
+
+        $filters = $this->getJson('/api/v1/catalog/filters')
+            ->assertOk()
+            ->assertJsonPath('data.cities.0', 'Kigali')
+            ->assertJsonPath('data.theaters.0.name', 'Kigali Cinema Demo')
+            ->assertJsonPath('data.genres.0', 'Adventure')
+            ->assertJsonPath('data.languages.0', 'English')
+            ->assertJsonFragment(['17:00']);
+        $theaterId = $filters->json('data.theaters.0.theater_id');
+
+        $this->getJson("/api/v1/catalog/movies?theater_id={$theaterId}&time=17%3A00")
+            ->assertOk()
+            ->assertJsonPath('meta.total', 1)
+            ->assertJsonCount(1, 'data.0.shows')
+            ->assertJsonPath('data.0.shows.0.start_time', '17:00:00');
     }
 
     public function test_admin_can_create_update_list_and_deactivate_a_theater(): void
@@ -125,16 +151,19 @@ class CatalogApiTest extends TestCase
 
     public function test_admin_can_manage_customer_and_staff_accounts_without_role_escalation(): void
     {
+        Mail::fake();
         Sanctum::actingAs(User::factory()->create(['role' => 'admin']));
 
         $customerId = $this->postJson('/api/v1/admin/users', [
             'name' => 'Example Customer',
             'email' => 'example-customer@example.test',
-            'password' => 'customer-secret-123',
-            'password_confirmation' => 'customer-secret-123',
+            'password' => 'Customer-secret-123!',
+            'password_confirmation' => 'Customer-secret-123!',
             'role' => 'admin',
         ])->assertCreated()
             ->assertJsonPath('data.role', 'customer')
+            ->assertJsonPath('data.status', 'inactive')
+            ->assertJsonMissingPath('data.verification_link')
             ->assertJsonMissingPath('data.password')
             ->json('data.user_id');
 
@@ -150,10 +179,11 @@ class CatalogApiTest extends TestCase
         $staffId = $this->postJson('/api/v1/admin/staff', [
             'name' => 'Example Staff',
             'email' => 'example-staff@example.test',
-            'password' => 'staff-secret-1234',
-            'password_confirmation' => 'staff-secret-1234',
+            'password' => 'Staff-secret-1234!',
+            'password_confirmation' => 'Staff-secret-1234!',
         ])->assertCreated()
             ->assertJsonPath('data.role', 'staff')
+            ->assertJsonPath('data.status', 'inactive')
             ->json('data.user_id');
 
         $this->getJson('/api/v1/admin/staff')
@@ -167,8 +197,8 @@ class CatalogApiTest extends TestCase
         $managerId = $this->postJson('/api/v1/admin/staff', [
             'name' => 'Example Cinema Manager',
             'email' => 'example-manager@example.test',
-            'password' => 'manager-secret-1234',
-            'password_confirmation' => 'manager-secret-1234',
+            'password' => 'Manager-secret-1234!',
+            'password_confirmation' => 'Manager-secret-1234!',
             'role' => 'cinema_manager',
         ])->assertCreated()
             ->assertJsonPath('data.role', 'cinema_manager')

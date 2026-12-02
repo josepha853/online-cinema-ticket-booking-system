@@ -108,7 +108,7 @@ export function StaffCheckInHistoryPage() {
                                                 <TableCell sx={{ color: '#e2e8f0' }}>
                                                     {new Date(item.checked_in_at).toLocaleString()}
                                                 </TableCell>
-                                                <TableCell sx={{ color: '#fff', fontWeight: 600 }}>
+                                                <TableCell sx={{ color: 'text.primary', fontWeight: 600 }}>
                                                     {movie}
                                                 </TableCell>
                                                 <TableCell sx={{ color: '#94a3b8', fontFamily: 'monospace' }}>

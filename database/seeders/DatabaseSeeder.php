@@ -14,6 +14,21 @@ class DatabaseSeeder extends Seeder
      */
     public function run(): void
     {
+        if (app()->environment('production')) {
+            $this->command?->warn('Cinema demo data was skipped in production.');
+
+            return;
+        }
+
+        if (app()->environment('local')) {
+            $this->call([
+                CinemaRwandaSeeder::class,
+                CinemaWorkflowDemoSeeder::class,
+            ]);
+
+            return;
+        }
+
         $this->call(CinemaDemoSeeder::class);
     }
 }

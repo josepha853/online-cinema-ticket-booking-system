@@ -96,6 +96,7 @@ export function AdminFeedbackPage() {
                     label="Feedback status"
                     size="small"
                     value={statusFilter}
+                    InputLabelProps={{ shrink: true }}
                     onChange={(event) => {
                         setStatusFilter(event.target.value);
                         setPage(1);
@@ -142,6 +143,7 @@ export function AdminFeedbackPage() {
                                                     select
                                                     size="small"
                                                     value={feedback.status}
+                                                    InputLabelProps={{ shrink: true }}
                                                     aria-label={`Set feedback ${feedback.feedback_id} status`}
                                                     onChange={(event) => void updateStatus(feedback, event.target.value as FeedbackRecord['status'])}
                                                     disabled={savingId === feedback.feedback_id}

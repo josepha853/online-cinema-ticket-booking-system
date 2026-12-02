@@ -3,7 +3,7 @@
 namespace App\Http\Requests\Api;
 
 use Illuminate\Foundation\Http\FormRequest;
-use Illuminate\Validation\Rules\Password;
+use App\Support\PasswordPolicy;
 
 class UpdatePasswordRequest extends FormRequest
 {
@@ -16,7 +16,7 @@ class UpdatePasswordRequest extends FormRequest
     {
         return [
             'current_password' => ['required', 'string'],
-            'password' => ['required', 'confirmed', 'different:current_password', Password::min(12)],
+            'password' => ['required', 'confirmed', 'different:current_password', PasswordPolicy::rule()],
         ];
     }
 }

@@ -137,7 +137,7 @@ export async function createStaffGroupBooking(data: {
     show_id: number;
     seat_ids: number[];
     ticket_type_id: number;
-    payment_method: 'cash' | 'demo' | 'mtn_momo' | 'airtel_money';
+    payment_method: 'cash';
 }) {
     const response = await api.post<ApiResponse<any>>('/staff/group-bookings', data);
     return response.data.data;

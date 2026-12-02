@@ -16,6 +16,41 @@ class AdminConsoleApiTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_admin_dashboard_returns_summary_and_chart_data_and_is_admin_only(): void
+    {
+        $this->seed();
+        $admin = User::factory()->create(['role' => 'admin']);
+        $adminToken = $admin->createToken('admin-dashboard')->plainTextToken;
+
+        $this->withToken($adminToken)->getJson('/api/v1/admin/dashboard')
+            ->assertOk()
+            ->assertJsonStructure([
+                'data' => [
+                    'summary' => [
+                        'total_bookings',
+                        'tickets_sold',
+                        'revenue',
+                        'active_users',
+                        'upcoming_shows',
+                        'cancellations',
+                        'refunds',
+                        'occupancy_rate',
+                        'pending_payments',
+                        'open_fraud_signals',
+                    ],
+                    'charts' => [
+                        'daily_ticket_sales',
+                        'revenue_by_theater',
+                        'occupancy_by_show',
+                        'top_movies',
+                    ],
+                ],
+            ]);
+
+        Sanctum::actingAs(User::factory()->create());
+        $this->getJson('/api/v1/admin/dashboard')->assertForbidden();
+    }
+
     public function test_admin_can_run_every_report_and_export_csv_and_pdf(): void
     {
         $this->seed();
@@ -172,10 +207,8 @@ class AdminConsoleApiTest extends TestCase
             'language' => 'English',
             'duration' => 100,
             'poster' => $webpPoster,
-        ])->assertCreated();
-
-        Storage::disk('public')->assertExists($webpResponse->json('data.poster_path'));
-        $this->assertStringEndsWith('.webp', $webpResponse->json('data.poster_path'));
+        ])->assertUnprocessable()
+            ->assertJsonValidationErrors('poster');
 
         $this->postJson('/api/v1/admin/movies', [
             'title' => 'Invalid Poster Test',

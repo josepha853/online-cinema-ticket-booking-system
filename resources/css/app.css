@@ -7,6 +7,7 @@
     --app-text-secondary: #a5a6ad;
     --app-border: rgba(255, 255, 255, 0.07);
     --app-header-bg: rgba(16, 17, 20, 0.88);
+    --app-backdrop-overlay: rgba(16, 17, 20, 0.94);
     --app-accent: #f5b942;
     color-scheme: dark;
     font-family: Inter, "Segoe UI", sans-serif;
@@ -28,6 +29,7 @@
     --app-text-secondary: #646b78;
     --app-border: rgba(28, 33, 43, 0.12);
     --app-header-bg: rgba(255, 255, 255, 0.9);
+    --app-backdrop-overlay: rgba(245, 246, 248, 0.94);
     --app-accent: #8d5d00;
     color-scheme: light;
 }
@@ -55,7 +57,9 @@ a {
     min-height: 100vh;
     overflow: hidden;
     color: var(--app-text);
-    background: var(--app-page);
+    background:
+        linear-gradient(var(--app-backdrop-overlay), var(--app-backdrop-overlay)),
+        url('/royal_cinema_preview.jpg') center / cover fixed no-repeat;
 }
 
 .site-header.MuiAppBar-root {
@@ -173,9 +177,8 @@ a {
     position: relative;
     padding: 86px 0 52px;
     background:
-        radial-gradient(ellipse at 75% 22%, rgba(107, 60, 137, 0.19), transparent 34%),
-        radial-gradient(ellipse at 16% 39%, rgba(245, 185, 66, 0.075), transparent 34%),
-        var(--app-page);
+        linear-gradient(rgba(11, 15, 25, 0.82), rgba(11, 15, 25, 0.82)),
+        url() center 54% / cover no-repeat;
 }
 
 .hero-container {
@@ -210,7 +213,7 @@ a {
 
 .hero-title.MuiTypography-root {
     margin-top: 21px;
-    color: var(--app-text);
+    color: #fff;
     font-size: clamp(54px, 6vw, 82px);
     font-weight: 800;
     line-height: 0.99;
@@ -218,13 +221,13 @@ a {
 }
 
 .hero-title span {
-    color: var(--app-accent);
+    color: #ffd06e;
 }
 
 .hero-subtitle.MuiTypography-root {
     max-width: 445px;
     margin-top: 20px;
-    color: var(--app-text-secondary);
+    color: rgba(255, 255, 255, 0.82);
     font-size: 15px;
     line-height: 1.8;
 }
@@ -234,7 +237,7 @@ a {
     align-items: center;
     gap: 11px;
     margin-top: 26px;
-    color: var(--app-text-secondary);
+    color: rgba(255, 255, 255, 0.78);
     font-size: 11px;
 }
 
@@ -367,25 +370,43 @@ a {
     position: relative;
     z-index: 2;
     display: grid;
-    grid-template-columns: 1.35fr 0.95fr 0.8fr 0.8fr 1fr auto;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 13px;
     margin-top: 22px;
     padding: 17px;
-    background: var(--app-surface);
-    border: 1px solid var(--app-border);
+    background: rgba(18, 20, 27, 0.58);
+    border: 1px solid rgba(255, 255, 255, 0.2);
     border-radius: 17px;
     box-shadow: 0 20px 60px rgba(0, 0, 0, 0.27);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+}
+
+.search-panel .search-query {
+    grid-column: span 2;
+}
+
+.customer-browse-search {
+    padding-top: 40px;
+}
+
+.customer-browse-search-title.MuiTypography-root {
+    margin-top: 7px;
+    color: var(--app-text);
+    font-size: clamp(24px, 3vw, 34px);
+    font-weight: 750;
+    letter-spacing: -1px;
 }
 
 .search-panel .MuiInputLabel-root {
-    color: var(--app-text-secondary);
+    color: rgba(255, 255, 255, 0.78);
     font-size: 12px;
 }
 
 .search-panel .MuiInputBase-root {
     min-height: 53px;
-    color: var(--app-text);
-    background: var(--app-control);
+    color: #fff;
+    background: rgba(255, 255, 255, 0.08);
     font-size: 13px;
 }
 
@@ -399,7 +420,7 @@ a {
 }
 
 .search-panel .MuiOutlinedInput-notchedOutline {
-    border-color: var(--app-border);
+    border-color: rgba(255, 255, 255, 0.24);
 }
 
 .search-panel .Mui-focused .MuiOutlinedInput-notchedOutline {
@@ -416,6 +437,18 @@ a {
 
 .search-panel .search-button:hover {
     background: #ffd06e;
+}
+
+.search-panel .reset-button {
+    min-height: 48px;
+    color: #fff;
+    border-color: rgba(255, 255, 255, 0.34);
+    font-size: 12px;
+}
+
+.search-panel .reset-button:hover {
+    border-color: var(--app-accent);
+    background: rgba(245, 185, 66, 0.08);
 }
 
 .catalog-section {
@@ -459,17 +492,19 @@ a {
     color: var(--app-text);
     background: var(--app-surface);
     border-color: var(--app-border);
-    transition: transform 180ms ease, border-color 180ms ease;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.14);
+    transition: transform 180ms ease, border-color 180ms ease, box-shadow 180ms ease;
 }
 
 .movie-card:hover {
     border-color: rgba(245, 185, 66, 0.45);
+    box-shadow: 0 18px 38px rgba(0, 0, 0, 0.28);
     transform: translateY(-4px);
 }
 
 .movie-poster-wrap {
     position: relative;
-    height: 284px;
+    aspect-ratio: 2 / 3;
     overflow: hidden;
     background: linear-gradient(135deg, #313035, #584430 50%, #292430);
 }
@@ -657,6 +692,133 @@ a {
     font-size: 9px;
 }
 
+.showtime-groups {
+    padding-top: 10px;
+}
+
+.showtime-group {
+    padding: 11px;
+    background: rgba(255, 255, 255, 0.025);
+    border: 1px solid var(--app-border);
+    border-radius: 12px;
+}
+
+.showtime-group-heading,
+.showtime-option {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.showtime-group-heading {
+    align-items: center;
+    padding-bottom: 9px;
+    border-bottom: 1px solid var(--app-border);
+}
+
+.showtime-group-date {
+    flex-shrink: 0;
+    color: var(--app-accent);
+    font-size: 10px !important;
+    font-weight: 700 !important;
+}
+
+.showtime-group-heading .showtime-location.MuiTypography-root {
+    max-width: none;
+    overflow: visible;
+    white-space: normal;
+}
+
+.showtime-group-list {
+    padding-top: 10px;
+}
+
+.showtime-option {
+    align-items: center;
+    padding: 8px 0;
+}
+
+.showtime-option-details {
+    min-width: 0;
+    flex: 1;
+}
+
+.showtime-option + .showtime-option {
+    border-top: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.showtime-option-time.MuiTypography-root {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    color: var(--app-text);
+    font-size: 12px;
+    font-weight: 750;
+}
+
+.showtime-option-time span {
+    padding: 2px 6px;
+    color: var(--app-accent);
+    background: rgba(245, 185, 66, 0.1);
+    border-radius: 5px;
+    font-size: 9px;
+}
+
+.ticket-tier-prices {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 10px;
+    margin-top: 5px;
+}
+
+.ticket-tier-price.MuiTypography-root {
+    color: var(--app-text-secondary);
+    font-size: 9px;
+}
+
+.movie-details-content.MuiDialogContent-root {
+    display: grid;
+    grid-template-columns: minmax(150px, 220px) minmax(0, 1fr);
+    align-items: start;
+    gap: 22px;
+}
+
+.movie-details-poster {
+    width: 100%;
+    max-height: 340px;
+    object-fit: cover;
+    border-radius: 12px;
+}
+
+.movie-details-copy {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.movie-details-copy .MuiTypography-root {
+    line-height: 1.65;
+}
+
+.movie-details-showtimes-title.MuiTypography-root {
+    margin-top: 4px;
+    color: var(--app-text);
+    font-size: 16px;
+    font-weight: 750;
+}
+
+.movie-trailer-embed {
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    border: 0;
+    border-radius: 10px;
+}
+
+.movie-details-copy .movie-trailer-link {
+    align-self: flex-start;
+}
+
 .booking-next-step.MuiTypography-root {
     margin-top: 10px;
     color: #777981;
@@ -814,15 +976,19 @@ a {
 .auth-page {
     display: flex;
     align-items: center;
-    min-height: 72vh;
+    min-height: 100vh;
+    background:
+        linear-gradient(135deg, rgba(7, 10, 17, 0.78), rgba(7, 10, 17, 0.58) 48%, rgba(7, 10, 17, 0.82)),
+        radial-gradient(ellipse at center, transparent 22%, rgba(0, 0, 0, 0.55) 100%),
+        url('/loginbackground.png') center / cover no-repeat;
 }
 
 .auth-page-login {
     position: relative;
-    background:
-        linear-gradient(90deg, rgba(12, 13, 16, 0.68), rgba(12, 13, 16, 0.28)),
-        linear-gradient(0deg, rgba(12, 13, 16, 0.24), rgba(12, 13, 16, 0.08)),
-        url('/loginbackground.png') center / cover no-repeat;
+}
+
+.auth-page .eyebrow {
+    color: #f5b942;
 }
 
 .auth-page-login .auth-container {
@@ -844,9 +1010,26 @@ a {
 }
 
 .auth-page-login .auth-card {
-    background: rgba(18, 19, 23, 0.84);
+    background: rgba(18, 19, 23, 0.72);
     border-color: rgba(255, 255, 255, 0.18);
-    backdrop-filter: blur(14px);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+}
+
+.auth-page-register .auth-card {
+    background: rgba(18, 19, 23, 0.78);
+    border-color: rgba(255, 255, 255, 0.18);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+}
+
+.auth-page-register .auth-title.MuiTypography-root {
+    color: #fff;
+}
+
+.auth-page-register .auth-description.MuiTypography-root,
+.auth-page-register .auth-switch.MuiTypography-root {
+    color: rgba(255, 255, 255, 0.76);
 }
 
 .auth-page-login .auth-title.MuiTypography-root {
@@ -910,6 +1093,32 @@ a {
 
 .auth-page-login .auth-form .MuiOutlinedInput-root.Mui-focused .MuiOutlinedInput-notchedOutline {
     border-color: #f5b942;
+}
+
+.auth-page-register .auth-form .MuiInputBase-root {
+    color: #fff;
+    background: rgba(255, 255, 255, 0.07);
+}
+
+.auth-page-register .auth-form .MuiInputLabel-root,
+.auth-page-register .auth-form .MuiFormHelperText-root {
+    color: rgba(255, 255, 255, 0.72);
+}
+
+.auth-page-register .auth-form .MuiOutlinedInput-notchedOutline {
+    border-color: rgba(255, 255, 255, 0.28);
+}
+
+.auth-page-register .auth-form .MuiOutlinedInput-root:hover .MuiOutlinedInput-notchedOutline {
+    border-color: rgba(255, 255, 255, 0.58);
+}
+
+.auth-page-register .auth-form .MuiOutlinedInput-root.Mui-focused .MuiOutlinedInput-notchedOutline {
+    border-color: #f5b942;
+}
+
+.auth-page-register .auth-form .MuiIconButton-root {
+    color: rgba(255, 255, 255, 0.72);
 }
 
 .auth-form .MuiIconButton-root {
@@ -1105,6 +1314,10 @@ a {
         grid-column: 1 / -1;
     }
 
+    .search-panel .search-query {
+        grid-column: 1 / -1;
+    }
+
     .search-panel .MuiInputBase-root {
         min-height: 48px;
     }
@@ -1188,6 +1401,10 @@ a {
         grid-template-columns: 1fr;
     }
 
+    .search-panel .search-query {
+        grid-column: auto;
+    }
+
     .search-panel .MuiTextField-root {
         width: 100%;
     }
@@ -1200,6 +1417,14 @@ a {
         align-items: flex-start;
         flex-direction: column;
         gap: 8px;
+    }
+
+    .movie-details-content.MuiDialogContent-root {
+        grid-template-columns: 1fr;
+    }
+
+    .movie-details-poster {
+        width: min(60%, 220px);
     }
 
     .movie-grid {
@@ -1350,4 +1575,19 @@ a {
     .cinema-photo-image {
         transition-duration: 0.01ms;
     }
+}
+
+.movie-poster-wrap {
+    height: auto;
+    aspect-ratio: 2 / 3;
+}
+
+.hero-label {
+    color: #f5b942;
+}
+
+:root[data-color-mode="light"] .customer-seat.MuiButton-root.unavailable,
+:root[data-color-mode="light"] .customer-seat.MuiButton-root.unavailable:hover {
+    color: #475569;
+    background: rgba(71, 85, 105, 0.12);
 }

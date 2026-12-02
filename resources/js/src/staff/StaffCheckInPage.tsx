@@ -107,11 +107,11 @@ export function StaffCheckInPage() {
                 <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '1.2fr 1fr' }, gap: 3 }}>
                     <Paper className="staff-glass-card" elevation={0}>
                         <form onSubmit={handleCheckIn}>
-                            <Typography variant="h6" sx={{ mb: 2, fontWeight: 700, color: '#fff' }}>
+                            <Typography variant="h6" sx={{ mb: 2, fontWeight: 700, color: 'text.primary' }}>
                                 1. Select Scheduled Show
                             </Typography>
                             <FormControl fullWidth sx={{ mb: 3 }}>
-                                <InputLabel id="select-show-label">Active Cinema Show</InputLabel>
+                                <InputLabel id="select-show-label" shrink>Active Cinema Show</InputLabel>
                                 <Select
                                     labelId="select-show-label"
                                     value={selectedShowId}
@@ -130,7 +130,7 @@ export function StaffCheckInPage() {
                                 </Select>
                             </FormControl>
 
-                            <Typography variant="h6" sx={{ mb: 2, fontWeight: 700, color: '#fff' }}>
+                            <Typography variant="h6" sx={{ mb: 2, fontWeight: 700, color: 'text.primary' }}>
                                 2. Verification Method
                             </Typography>
                             <Box sx={{ display: 'flex', gap: 2, mb: 3 }}>
@@ -183,7 +183,7 @@ export function StaffCheckInPage() {
                                 <Typography variant="subtitle2" sx={{ color: '#94a3b8', textTransform: 'uppercase', mb: 1 }}>
                                     Selected Screening Details
                                 </Typography>
-                                <Typography variant="h5" sx={{ fontWeight: 800, color: '#fff', mb: 1 }}>
+                                <Typography variant="h5" sx={{ fontWeight: 800, color: 'text.primary', mb: 1 }}>
                                     {selectedShow.movie?.title}
                                 </Typography>
                                 <Typography sx={{ color: '#cbd5e1', fontSize: '0.9rem' }}>

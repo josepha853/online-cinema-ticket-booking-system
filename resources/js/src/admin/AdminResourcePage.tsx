@@ -29,11 +29,18 @@ import AddRoundedIcon from '@mui/icons-material/AddRounded';
 import DeleteOutlineRoundedIcon from '@mui/icons-material/DeleteOutlineRounded';
 import EditOutlinedIcon from '@mui/icons-material/EditOutlined';
 import SearchRoundedIcon from '@mui/icons-material/SearchRounded';
-import { useParams } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
 import { AdminField, AdminResource, adminResources } from './resources';
+import { SeatingLayoutGenerator as VisualSeatingLayoutGenerator } from './SeatingLayoutGenerator';
 import { getApiErrorMessage, getApiValidationErrors, api } from '../services/api';
 
 type AdminRecord = Record<string, unknown>;
+
+interface AdminNotice {
+    message: string;
+    severity: 'success' | 'error';
+    verificationEmail?: string;
+}
 
 interface PageResult {
     data: AdminRecord[];
@@ -63,7 +70,7 @@ function initialFormValues(resource: AdminResource, record?: AdminRecord): Recor
         if (field.type === 'password' || field.type === 'file') {
             return [field.name, ''];
         }
-        if (field.type === 'json' && value !== undefined) {
+        if ((field.type === 'json' || field.type === 'seat-layout') && value !== undefined) {
             return [field.name, JSON.stringify(value, null, 2)];
         }
         if (field.type === 'date' && value !== undefined) {
@@ -111,8 +118,9 @@ function ResourceTable({ resource }: { resource: AdminResource }) {
     const [saving, setSaving] = useState(false);
     const [formError, setFormError] = useState('');
     const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
-    const [notice, setNotice] = useState('');
+    const [notice, setNotice] = useState<AdminNotice | null>(null);
     const [formValues, setFormValues] = useState<Record<string, string>>(() => initialFormValues(resource));
+    const [layoutCapacityValid, setLayoutCapacityValid] = useState(false);
     const [posterFile, setPosterFile] = useState<File | null>(null);
     const [posterPreview, setPosterPreview] = useState('');
 
@@ -173,6 +181,7 @@ function ResourceTable({ resource }: { resource: AdminResource }) {
     function openCreateForm() {
         setEditing(null);
         setFormValues(initialFormValues(resource));
+        setLayoutCapacityValid(false);
         setPosterFile(null);
         setFormError('');
         setFieldErrors({});
@@ -190,6 +199,7 @@ function ResourceTable({ resource }: { resource: AdminResource }) {
 
     function updateField(name: string, value: string) {
         setFormValues((current) => ({ ...current, [name]: value }));
+        setFormError('');
         setFieldErrors((current) => {
             const next = { ...current };
             delete next[name];
@@ -199,14 +209,35 @@ function ResourceTable({ resource }: { resource: AdminResource }) {
 
     async function submitForm(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
+        const missingRequiredFields = resource.fields.filter((field) => (
+            (field.required || (field.type === 'password' && !editing))
+            && !(formValues[field.name] ?? '').trim()
+        ));
+        if (missingRequiredFields.length > 0) {
+            setFieldErrors(Object.fromEntries(
+                missingRequiredFields.map((field) => [field.name, `${field.label} is required.`]),
+            ));
+            setFormError('Complete the highlighted required fields.');
+            return;
+        }
+        if (resource.key === 'seating-layouts' && !editing && !layoutCapacityValid) {
+            setFormError('Check the auditorium status and seat count before saving this layout.');
+            return;
+        }
         setSaving(true);
         setFormError('');
         setFieldErrors({});
 
         try {
             const payload: Record<string, unknown> = {};
+            const identifier = editing?.[resource.primaryKey];
             for (const field of resource.fields) {
                 if (field.type === 'file') {
+                    continue;
+                }
+                if ((resource.key === 'users' || resource.key === 'staff')
+                    && identifier === undefined
+                    && field.name === 'status') {
                     continue;
                 }
 
@@ -221,7 +252,7 @@ function ResourceTable({ resource }: { resource: AdminResource }) {
                     payload[field.name] = null;
                     continue;
                 }
-                if (field.type === 'json') {
+                if (field.type === 'json' || field.type === 'seat-layout') {
                     payload[field.name] = JSON.parse(rawValue);
                     continue;
                 }
@@ -236,7 +267,6 @@ function ResourceTable({ resource }: { resource: AdminResource }) {
                 payload[field.name] = rawValue;
             }
 
-            const identifier = editing?.[resource.primaryKey];
             const url = identifier === undefined
                 ? `/admin/${resource.endpoint}`
                 : `/admin/${resource.endpoint}/${identifier}`;
@@ -258,7 +288,17 @@ function ResourceTable({ resource }: { resource: AdminResource }) {
                 response = await api.put(url, payload);
             }
 
-            setNotice(response.data.message ?? `${resource.title} saved.`);
+            const requiresEmailVerification = identifier === undefined
+                && (resource.key === 'users' || resource.key === 'staff');
+            setNotice({
+                message: requiresEmailVerification
+                    ? 'User created as Inactive. A 6-digit verification code has been sent to their email.'
+                    : response.data.message ?? `${resource.title} saved.`,
+                severity: 'success',
+                ...(requiresEmailVerification && formValues.email
+                    ? { verificationEmail: formValues.email }
+                    : {}),
+            });
             setFormOpen(false);
             setPage(1);
             await loadRows();
@@ -280,7 +320,7 @@ function ResourceTable({ resource }: { resource: AdminResource }) {
         try {
             const identifier = deleting[resource.primaryKey];
             const response = await api.delete(`/admin/${resource.endpoint}/${identifier}`);
-            setNotice(response.data.message ?? `${resource.title} updated.`);
+            setNotice({ message: response.data.message ?? `${resource.title} updated.`, severity: 'success' });
             setDeleting(null);
             await loadRows();
         } catch (requestError) {
@@ -406,28 +446,42 @@ function ResourceTable({ resource }: { resource: AdminResource }) {
             </Paper>
 
             <Dialog open={formOpen} onClose={() => !saving && setFormOpen(false)} fullWidth maxWidth="sm">
-                <Box component="form" onSubmit={submitForm}>
+                <Box component="form" noValidate onSubmit={submitForm}>
                     <DialogTitle>{editing ? `Edit ${resource.title}` : `Add ${resource.title}`}</DialogTitle>
                     <DialogContent className="admin-form-fields">
                         {formError && <Alert severity="error">{formError}</Alert>}
                         <Stack spacing={2} className="admin-form-stack">
-                            {resource.fields.map((field) => (
-                                <AdminFieldInput
-                                    key={field.name}
-                                    field={field}
-                                    value={formValues[field.name] ?? ''}
-                                    error={fieldErrors[field.name]}
-                                    editing={Boolean(editing)}
-                                    filePreview={posterPreview}
-                                    onChange={(value) => updateField(field.name, value)}
-                                    onFileChange={setPosterFile}
-                                />
+                            {resource.fields
+                                .filter((field) => !(
+                                    (resource.key === 'users' || resource.key === 'staff')
+                                    && !editing
+                                    && field.name === 'status'
+                                ))
+                                .map((field) => (
+                                    <AdminFieldInput
+                                        key={`${field.name}-${formOpen}`}
+                                        field={field}
+                                        value={formValues[field.name] ?? ''}
+                                        auditoriumId={formValues.aud_id ?? ''}
+                                        formStatus={formValues.status ?? 'active'}
+                                        formOpen={formOpen}
+                                        error={fieldErrors[field.name]}
+                                        editing={Boolean(editing)}
+                                        filePreview={posterPreview}
+                                        onChange={(value) => updateField(field.name, value)}
+                                        onFileChange={setPosterFile}
+                                        onValidityChange={setLayoutCapacityValid}
+                                    />
                             ))}
                         </Stack>
                     </DialogContent>
                     <DialogActions>
                         <Button onClick={() => setFormOpen(false)} disabled={saving}>Cancel</Button>
-                        <Button type="submit" variant="contained" disabled={saving}>
+                        <Button
+                            type="submit"
+                            variant="contained"
+                            disabled={saving || (resource.key === 'seating-layouts' && !editing && !layoutCapacityValid)}
+                        >
                             {saving ? 'Saving…' : 'Save changes'}
                         </Button>
                     </DialogActions>
@@ -451,8 +505,29 @@ function ResourceTable({ resource }: { resource: AdminResource }) {
                 </DialogActions>
             </Dialog>
 
-            <Snackbar open={Boolean(notice)} autoHideDuration={4500} onClose={() => setNotice('')}>
-                <Alert severity="success" onClose={() => setNotice('')}>{notice}</Alert>
+            <Snackbar
+                open={Boolean(notice)}
+                autoHideDuration={notice?.verificationEmail ? 10000 : 4500}
+                onClose={() => setNotice(null)}
+            >
+                {notice ? (
+                    <Alert
+                        severity={notice.severity}
+                        onClose={() => setNotice(null)}
+                        action={notice.verificationEmail ? (
+                            <Button
+                                component={Link}
+                                to={`/verify-email?email=${encodeURIComponent(notice.verificationEmail)}`}
+                                color="inherit"
+                                size="small"
+                            >
+                                Enter verification code
+                            </Button>
+                        ) : undefined}
+                    >
+                        {notice.message}
+                    </Alert>
+                ) : <span />}
             </Snackbar>
         </Box>
     );
@@ -461,20 +536,43 @@ function ResourceTable({ resource }: { resource: AdminResource }) {
 function AdminFieldInput({
     field,
     value,
+    auditoriumId,
+    formStatus,
+    formOpen,
     error,
     editing,
     filePreview,
     onChange,
     onFileChange,
+    onValidityChange,
 }: {
     field: AdminField;
     value: string;
+    auditoriumId: string;
+    formStatus: string;
+    formOpen: boolean;
     error?: string;
     editing: boolean;
     filePreview: string;
     onChange: (value: string) => void;
     onFileChange: (file: File | null) => void;
+    onValidityChange: (valid: boolean) => void;
 }) {
+    if (field.type === 'seat-layout' && !editing) {
+        return (
+            <VisualSeatingLayoutGenerator
+                value={value}
+                auditoriumId={auditoriumId}
+                layoutStatus={formStatus}
+                formOpen={formOpen}
+                error={error}
+                helperText={field.helperText}
+                onChange={onChange}
+                onValidityChange={onValidityChange}
+            />
+        );
+    }
+
     if (field.type === 'file') {
         return (
             <Box>
@@ -483,13 +581,13 @@ function AdminFieldInput({
                     <input
                         hidden
                         type="file"
-                        accept="image/jpeg,image/png,image/webp"
+                        accept="image/jpeg,image/png"
                         onChange={(event) => onFileChange(event.target.files?.[0] ?? null)}
                     />
                 </Button>
                 {filePreview && <Box component="img" src={filePreview} alt="Selected poster preview" className="poster-preview" />}
                 <Typography variant="caption" color={error ? 'error' : 'text.secondary'}>
-                    {error || field.helperText || (editing ? 'Select a new JPEG, PNG, or WebP poster, up to 2 MB.' : 'JPEG, PNG, or WebP, up to 2 MB.')}
+                    {error || field.helperText || (editing ? 'Select a new JPEG or PNG poster, up to 2 MB.' : 'JPEG or PNG, up to 2 MB.')}
                 </Typography>
             </Box>
         );
@@ -501,16 +599,16 @@ function AdminFieldInput({
         <TextField
             fullWidth
             label={field.label}
-            type={field.type === 'json' || field.type === 'textarea' ? 'text' : field.type ?? 'text'}
+            type={field.type === 'json' || field.type === 'seat-layout' || field.type === 'textarea' ? 'text' : field.type ?? 'text'}
             value={value}
             onChange={(event) => onChange(event.target.value)}
             required={Boolean(required)}
             error={Boolean(error)}
             helperText={error ?? field.helperText}
             select={field.type === 'select'}
-            multiline={field.type === 'textarea' || field.type === 'json'}
-            minRows={field.type === 'json' ? 8 : field.type === 'textarea' ? 3 : undefined}
-            InputLabelProps={field.type === 'date' || field.type === 'time' ? { shrink: true } : undefined}
+            multiline={field.type === 'textarea' || field.type === 'json' || field.type === 'seat-layout'}
+            minRows={field.type === 'json' || field.type === 'seat-layout' ? 8 : field.type === 'textarea' ? 3 : undefined}
+            InputLabelProps={field.type === 'date' || field.type === 'time' || field.type === 'select' ? { shrink: true } : undefined}
             inputProps={field.type === 'number' ? { min: 0, step: field.name === 'price' || field.name === 'discount_value' || field.name === 'fee_value' ? '0.01' : '1' } : undefined}
         >
             {field.options?.map((option) => (

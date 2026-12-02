@@ -144,6 +144,7 @@ export function AdminReportsPage() {
                         select
                         label="Report"
                         value={report}
+                        InputLabelProps={{ shrink: true }}
                         onChange={(event) => {
                             setReport(event.target.value);
                             setPage(1);

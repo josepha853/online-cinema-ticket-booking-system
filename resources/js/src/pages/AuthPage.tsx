@@ -1,5 +1,6 @@
-import { FormEvent, useState } from 'react';
+import { FormEvent, useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
+import axios from 'axios';
 import {
     Alert,
     Box,
@@ -27,7 +28,7 @@ interface AuthPageProps {
 
 export function AuthPage({ mode }: AuthPageProps) {
     const isRegister = mode === 'register';
-    const { signIn, signUp } = useAuth();
+    const { signIn, signUp, verifyEmail } = useAuth();
     const navigate = useNavigate();
     const location = useLocation();
 
@@ -56,6 +57,35 @@ export function AuthPage({ mode }: AuthPageProps) {
     const [showResetPasswordConfirm, setShowResetPasswordConfirm] = useState(false);
     const [forgotLoading, setForgotLoading] = useState(false);
     const [forgotMessage, setForgotMessage] = useState<{ text: string; severity: 'success' | 'error' | 'info' } | null>(null);
+    const [otpOpen, setOtpOpen] = useState(false);
+    const [otpEmail, setOtpEmail] = useState('');
+    const [otp, setOtp] = useState('');
+    const [otpLoading, setOtpLoading] = useState(false);
+    const [otpMessage, setOtpMessage] = useState<{ text: string; severity: 'success' | 'error' | 'info' } | null>(null);
+    const [verificationRequired, setVerificationRequired] = useState(false);
+    const [resendingVerification, setResendingVerification] = useState(false);
+    const [verificationResendMessage, setVerificationResendMessage] = useState('');
+
+    useEffect(() => {
+        if (isRegister) return;
+
+        const verificationState = location.state as {
+            verifyEmail?: boolean;
+            email?: string;
+        } | null;
+
+        if (verificationState?.verifyEmail && verificationState.email) {
+            setEmail(verificationState.email);
+            setOtpEmail(verificationState.email);
+            setOtp('');
+            setOtpMessage({
+                text: 'A 6-digit verification code was sent to your email.',
+                severity: 'success',
+            });
+            setOtpOpen(true);
+            navigate('/login', { replace: true, state: null });
+        }
+    }, [isRegister, location.state, navigate]);
 
     const returnLocation = (location.state as {
         from?: { pathname?: string; search?: string; hash?: string };
@@ -73,11 +103,13 @@ export function AuthPage({ mode }: AuthPageProps) {
         event.preventDefault();
         setError('');
         setFieldErrors({});
+        setVerificationRequired(false);
+        setVerificationResendMessage('');
 
         if (isRegister) {
             const passwordErrors: string[] = [];
 
-            if (password.length < 12) passwordErrors.push('Use at least 12 characters.');
+            if (password.length < 8) passwordErrors.push('Use at least 8 characters.');
             if (!/[A-Z]/.test(password)) passwordErrors.push('Add at least one uppercase letter.');
             if (!/[0-9]/.test(password)) passwordErrors.push('Add at least one number.');
             if (!/[^A-Za-z0-9]/.test(password)) passwordErrors.push('Add at least one special character.');
@@ -93,14 +125,20 @@ export function AuthPage({ mode }: AuthPageProps) {
 
         try {
             if (isRegister) {
-                await signUp({
+                const result = await signUp({
                     name,
                     email,
                     ...(phone ? { phone } : {}),
                     password,
                     password_confirmation: passwordConfirmation,
                 });
-                navigate(returnTo, { replace: true });
+                navigate('/login', {
+                    replace: true,
+                    state: {
+                        verifyEmail: true,
+                        email: result.email,
+                    },
+                });
             } else {
                 const signedInUser = await signIn(email, password);
                 navigate(
@@ -115,10 +153,69 @@ export function AuthPage({ mode }: AuthPageProps) {
                 );
             }
         } catch (requestError) {
-            setError(getApiErrorMessage(requestError));
+            const apiMessage = getApiErrorMessage(requestError);
+            const isInactiveAccount = axios.isAxiosError(requestError)
+                && requestError.response?.status === 403
+                && apiMessage === 'Your account is currently inactive. Please check your email to verify and activate your account.';
+            const isVerificationRequired = axios.isAxiosError(requestError)
+                && (requestError.response?.status === 403
+                    || requestError.response?.status === 401)
+                && (apiMessage.toLowerCase().includes('not verified')
+                    || apiMessage.toLowerCase().includes('otp'));
+
+            if (isInactiveAccount) {
+                setVerificationRequired(true);
+            } else if (isVerificationRequired) {
+                setOtpEmail(email);
+                setOtp('');
+                setOtpMessage({
+                    text: 'Enter the 6-digit verification code sent to your email.',
+                    severity: 'info',
+                });
+                setOtpOpen(true);
+                setError('');
+                void api.post('/auth/resend-otp', { email })
+                    .then(() => {
+                        setOtpMessage({
+                            text: 'A 6-digit verification code was sent to your email.',
+                            severity: 'info',
+                        });
+                    })
+                    .catch((resendError: unknown) => {
+                        setOtpMessage({
+                            text: getApiErrorMessage(resendError),
+                            severity: 'error',
+                        });
+                    });
+            } else {
+                setError(apiMessage);
+            }
             setFieldErrors(getApiValidationErrors(requestError));
         } finally {
             setSubmitting(false);
+        }
+    }
+
+    async function handleResendVerification(): Promise<void> {
+        if (!email.trim()) {
+            setVerificationResendMessage('Enter the account email address first.');
+            return;
+        }
+
+        setResendingVerification(true);
+        setVerificationResendMessage('');
+
+        try {
+            const response = await api.post<{ message: string }>('/auth/resend-otp', { email: email.trim() });
+            setVerificationResendMessage(response.data.message);
+            setOtpEmail(email.trim());
+            setOtp('');
+            setOtpMessage({ text: response.data.message, severity: 'success' });
+            setOtpOpen(true);
+        } catch (requestError) {
+            setVerificationResendMessage(getApiErrorMessage(requestError));
+        } finally {
+            setResendingVerification(false);
         }
     }
 
@@ -161,8 +258,14 @@ export function AuthPage({ mode }: AuthPageProps) {
             return;
         }
 
-        if (newResetPassword.length < 12) {
-            setForgotMessage({ text: 'Password must have at least 12 characters.', severity: 'error' });
+        if (newResetPassword.length < 8
+            || !/[A-Z]/.test(newResetPassword)
+            || !/[0-9]/.test(newResetPassword)
+            || !/[^A-Za-z0-9]/.test(newResetPassword)) {
+            setForgotMessage({
+                text: 'Use at least 8 characters, including an uppercase letter, a number, and a special character.',
+                severity: 'error',
+            });
             return;
         }
 
@@ -191,6 +294,49 @@ export function AuthPage({ mode }: AuthPageProps) {
         }
     }
 
+    async function handleVerifyOtp(e: React.FormEvent) {
+        e.preventDefault();
+        setOtpLoading(true);
+        setOtpMessage(null);
+        try {
+            const verifiedUser = await verifyEmail(otpEmail, otp);
+            setOtpMessage({ text: 'Email verified successfully. Signing you in…', severity: 'success' });
+            setTimeout(() => {
+                navigate(
+                    verifiedUser.role === 'admin'
+                        ? '/admin'
+                        : verifiedUser.role === 'cinema_manager'
+                            ? '/manager'
+                            : verifiedUser.role === 'staff'
+                                ? '/staff'
+                                : returnTo,
+                    { replace: true },
+                );
+            }, 800);
+        } catch (err) {
+            setOtpMessage({ text: getApiErrorMessage(err), severity: 'error' });
+            setFieldErrors(getApiValidationErrors(err));
+        } finally {
+            setOtpLoading(false);
+        }
+    }
+
+    async function handleResendOtp() {
+        setOtpLoading(true);
+        setOtpMessage(null);
+        try {
+            await api.post('/auth/resend-otp', { email: otpEmail });
+            setOtpMessage({
+                text: 'A new 6-digit verification code was sent to your email.',
+                severity: 'success',
+            });
+        } catch (err) {
+            setOtpMessage({ text: getApiErrorMessage(err), severity: 'error' });
+        } finally {
+            setOtpLoading(false);
+        }
+    }
+
     return (
         <Box className={`auth-page ${isRegister ? 'auth-page-register' : 'auth-page-login'}`}>
             <Container maxWidth="sm" className="auth-container">
@@ -205,7 +351,56 @@ export function AuthPage({ mode }: AuthPageProps) {
                             : 'Sign in to pick up where your next movie night begins.'}
                     </Typography>
 
-                    {error && <Alert severity="error" className="auth-alert">{error}</Alert>}
+                    {verificationRequired && (
+                        <Alert
+                            severity="warning"
+                            className="auth-alert"
+                            action={
+                                <Button
+                                    color="inherit"
+                                    size="small"
+                                    disabled={resendingVerification}
+                                    onClick={() => void handleResendVerification()}
+                                >
+                                    {resendingVerification ? 'Sending…' : 'Resend verification code'}
+                                </Button>
+                            }
+                        >
+                            <Box>
+                                Your account is currently inactive. Please verify your email to activate it.
+                                {verificationResendMessage && (
+                                    <Typography component="div" variant="body2" sx={{ mt: 1 }}>
+                                        {verificationResendMessage}
+                                    </Typography>
+                                )}
+                            </Box>
+                        </Alert>
+                    )}
+
+                    {error && (
+                        <Alert
+                            severity="error"
+                            className="auth-alert"
+                            action={email && error.toLowerCase().includes('otp') ? (
+                                <Button
+                                    color="inherit"
+                                    size="small"
+                                    onClick={() => {
+                                        setOtpEmail(email);
+                                        setOtpOpen(true);
+                                        setOtpMessage({
+                                            text: 'Enter the 6-digit verification code sent to your email.',
+                                            severity: 'info',
+                                        });
+                                    }}
+                                >
+                                    Verify email
+                                </Button>
+                            ) : undefined}
+                        >
+                            {error}
+                        </Alert>
+                    )}
 
                     <Box component="form" className="auth-form" onSubmit={handleSubmit}>
                         {isRegister && (
@@ -234,10 +429,12 @@ export function AuthPage({ mode }: AuthPageProps) {
                                 label="Phone number (optional)"
                                 type="tel"
                                 value={phone}
-                                onChange={(event) => setPhone(event.target.value)}
+                                onChange={(event) => setPhone(event.target.value.replace(/\D/g, '').slice(0, 10))}
                                 autoComplete="tel"
+                                inputProps={{ inputMode: 'numeric', maxLength: 10, pattern: '(078|079|073)[0-9]{7}' }}
+                                placeholder="0781234567"
                                 error={Boolean(fieldErrors.phone)}
-                                helperText={fieldErrors.phone}
+                                helperText={fieldErrors.phone || 'Enter 10 digits starting with 078, 079, or 073.'}
                             />
                         )}
                         <TextField
@@ -327,6 +524,63 @@ export function AuthPage({ mode }: AuthPageProps) {
                     </Typography>
                 </Box>
             </Container>
+
+            <Dialog
+                open={otpOpen}
+                onClose={() => !otpLoading && setOtpOpen(false)}
+                maxWidth="xs"
+                fullWidth
+                PaperProps={{
+                    sx: {
+                        bgcolor: '#191a1f',
+                        color: '#f4f2ee',
+                        borderRadius: 3,
+                        border: '1px solid rgba(255,255,255,0.1)',
+                    },
+                }}
+            >
+                <DialogTitle sx={{ display: 'flex', alignItems: 'center', gap: 1.5, fontWeight: 800 }}>
+                    <CheckCircleRoundedIcon sx={{ color: '#f5b942' }} />
+                    Verify Your Email
+                </DialogTitle>
+                <DialogContent>
+                    {otpMessage && (
+                        <Alert severity={otpMessage.severity} sx={{ mb: 2, borderRadius: 2 }}>
+                            {otpMessage.text}
+                        </Alert>
+                    )}
+                    <Typography variant="body2" sx={{ color: '#a5a6ad', mb: 2 }}>
+                        Enter the 6-digit code sent to <strong>{otpEmail}</strong>.
+                    </Typography>
+                    <Box component="form" id="verify-otp-form" onSubmit={handleVerifyOtp}>
+                        <TextField
+                            fullWidth
+                            label="Verification Code"
+                            value={otp}
+                            onChange={(event) => setOtp(event.target.value.replace(/\D/g, '').slice(0, 6))}
+                            inputProps={{ inputMode: 'numeric', maxLength: 6 }}
+                            required
+                            autoFocus
+                            error={Boolean(fieldErrors.otp)}
+                            helperText={fieldErrors.otp}
+                        />
+                    </Box>
+                </DialogContent>
+                <DialogActions sx={{ px: 3, pb: 3 }}>
+                    <Button onClick={handleResendOtp} disabled={otpLoading} sx={{ color: '#f5b942' }}>
+                        Resend OTP
+                    </Button>
+                    <Button
+                        type="submit"
+                        form="verify-otp-form"
+                        variant="contained"
+                        disabled={otpLoading || otp.length !== 6}
+                        className="auth-submit"
+                    >
+                        {otpLoading ? 'Please wait…' : 'Verify & Sign In'}
+                    </Button>
+                </DialogActions>
+            </Dialog>
 
             {/* Forgot / Reset Password Dialog */}
             <Dialog

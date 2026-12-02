@@ -137,7 +137,7 @@ export function StaffCancellationPage() {
                                             <TableCell sx={{ color: '#94a3b8', fontWeight: 700 }}>
                                                 #{item.cancellation_id}
                                             </TableCell>
-                                            <TableCell sx={{ color: '#fff', fontWeight: 700, fontFamily: 'monospace' }}>
+                                            <TableCell sx={{ color: 'text.primary', fontWeight: 700, fontFamily: 'monospace' }}>
                                                 {item.booking?.booking_reference || `#${item.booking_id}`}
                                             </TableCell>
                                             <TableCell sx={{ color: '#e2e8f0' }}>

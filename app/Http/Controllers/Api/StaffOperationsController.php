@@ -109,7 +109,7 @@ class StaffOperationsController extends Controller
             'seat_ids' => ['required', 'array', 'min:1'],
             'seat_ids.*' => ['required', 'integer'],
             'ticket_type_id' => ['required', 'integer', 'exists:ticket_types,type_id'],
-            'payment_method' => ['required', 'string', 'in:cash,mtn_momo,airtel_money,demo'],
+            'payment_method' => ['required', 'string', 'in:cash'],
         ]);
 
         $staff = $request->user();
@@ -257,40 +257,62 @@ class StaffOperationsController extends Controller
         return ApiResponse::paginated($query->paginate(20), 'Cash payments retrieved.');
     }
 
-    public function collectCash(Request $request, Payment $payment): JsonResponse
+    public function collectCash(Request $request, Payment $payment, BookingService $bookings): JsonResponse
     {
         if ($payment->method !== 'cash') {
             return ApiResponse::error('Only cash payments can be collected here.', 422);
         }
 
-        if ($payment->status === 'paid') {
-            return ApiResponse::error('This cash payment has already been collected.', 409);
+        try {
+            $collected = DB::transaction(function () use ($payment, $request, $bookings): Payment {
+                $paymentSnapshot = Payment::query()->findOrFail($payment->getKey());
+                $bookingSnapshot = Booking::query()->findOrFail($paymentSnapshot->booking_id);
+                User::query()->whereKey($bookingSnapshot->user_id)->lockForUpdate()->firstOrFail();
+                Show::query()->whereKey($bookingSnapshot->show_id)->lockForUpdate()->firstOrFail();
+                $booking = Booking::query()
+                    ->whereKey($bookingSnapshot->getKey())
+                    ->lockForUpdate()
+                    ->firstOrFail();
+                $lockedPayment = Payment::query()
+                    ->whereKey($paymentSnapshot->getKey())
+                    ->lockForUpdate()
+                    ->firstOrFail();
+                if ($lockedPayment->status === 'paid') {
+                    throw new BookingConflictException('This cash payment has already been collected.');
+                }
+                if ($lockedPayment->status !== 'pending') {
+                    throw new BookingConflictException('This cash payment is no longer collectible.');
+                }
+
+                $lockedPayment->update([
+                    'status' => 'paid',
+                    'paid_at' => now(),
+                ]);
+                if ($booking->status === 'pending') {
+                    $bookings->confirmPaidBooking($booking);
+                } elseif ($booking->status !== 'confirmed') {
+                    throw new BookingConflictException('This booking cannot be confirmed after cash collection.');
+                }
+
+                AuditLog::create([
+                    'user_id' => $request->user()->getKey(),
+                    'action' => 'staff.cash_collected',
+                    'target_table' => 'payments',
+                    'target_id' => (string) $lockedPayment->getKey(),
+                    'details' => [
+                        'amount' => $lockedPayment->amount,
+                        'booking_id' => $lockedPayment->booking_id,
+                    ],
+                    'created_at' => now(),
+                ]);
+
+                return $lockedPayment;
+            }, 3);
+        } catch (BookingConflictException $exception) {
+            return ApiResponse::error($exception->getMessage(), 409);
         }
 
-        DB::transaction(function () use ($payment, $request) {
-            $payment->update([
-                'status' => 'paid',
-                'paid_at' => now(),
-            ]);
-
-            $payment->booking->update([
-                'status' => 'confirmed',
-            ]);
-
-            AuditLog::create([
-                'user_id' => $request->user()->getKey(),
-                'action' => 'staff.cash_collected',
-                'target_table' => 'payments',
-                'target_id' => (string) $payment->getKey(),
-                'details' => [
-                    'amount' => $payment->amount,
-                    'booking_id' => $payment->booking_id,
-                ],
-                'created_at' => now(),
-            ]);
-        });
-
-        return ApiResponse::success($payment->fresh(['booking.user', 'booking.show.movie']), 'Cash payment successfully collected and marked paid.');
+        return ApiResponse::success($collected->fresh(['booking.user', 'booking.show.movie']), 'Cash payment successfully collected and marked paid.');
     }
 
     public function cancellations(Request $request): JsonResponse

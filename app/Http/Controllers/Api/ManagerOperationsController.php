@@ -14,6 +14,7 @@ use App\Models\Show;
 use App\Models\ShowSeat;
 use App\Models\Theater;
 use App\Models\TicketCheckin;
+use App\Services\ReportService;
 use App\Support\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -21,7 +22,7 @@ use Illuminate\Support\Facades\DB;
 
 class ManagerOperationsController extends Controller
 {
-    public function dashboard(Request $request): JsonResponse
+    public function dashboard(ReportService $reports): JsonResponse
     {
         // 1. Total Tickets Sold
         $totalTicketsSold = BookingItem::query()
@@ -51,17 +52,50 @@ class ManagerOperationsController extends Controller
             : 0;
 
         // 5. Total Refunds Issued
-        $totalRefunds = (float) Refund::query()->where('status', 'processed')->sum('refund_amount');
+        $totalRefunds = (float) Refund::query()->where('status', 'processed')->sum('amount');
 
         // 6. Top Performing Movies (by revenue and ticket count)
         $topMovies = Movie::query()
             ->where('status', 'active')
             ->withCount(['shows as tickets_sold' => function ($query) {
-                $query->join('booking_items', 'shows.show_id', '=', 'booking_items.ticket_type_id')
+                $query->join('bookings', 'bookings.show_id', '=', 'shows.show_id')
+                    ->join('booking_items', 'booking_items.booking_id', '=', 'bookings.booking_id')
                     ->where('booking_items.status', 'confirmed');
             }])
             ->limit(5)
             ->get();
+
+        $dailySales = $reports->query('daily-ticket-sales', [
+            'from' => today()->subDays(6)->toDateString(),
+            'to' => today()->toDateString(),
+        ])->get()
+            ->groupBy('sales_date')
+            ->map(fn ($rows, $date): array => [
+                'date' => $date,
+                'tickets_sold' => (int) $rows->sum('tickets_sold'),
+            ])
+            ->values();
+
+        $theaterRevenue = $reports->query('revenue-analysis', [
+            'from' => today()->subDays(29)->toDateString(),
+            'to' => today()->toDateString(),
+        ])->get()
+            ->groupBy('theater_id')
+            ->map(fn ($rows): array => [
+                'theater_name' => $rows->first()->theater_name,
+                'revenue' => (float) $rows->sum(
+                    fn ($row): float => (float) $row->successful_payments + (float) $row->cash_collected
+                ),
+            ])
+            ->values();
+
+        $occupancyByShow = $reports->query('show-occupancy', [
+            'from' => today()->toDateString(),
+            'to' => today()->addDays(30)->toDateString(),
+        ])->limit(10)->get()->map(fn ($row): array => [
+            'show' => $row->movie_title.' · '.$row->show_date,
+            'occupancy_rate' => (float) $row->occupancy_rate,
+        ]);
 
         // 7. Recent Upcoming Shows
         $upcomingShows = Show::query()
@@ -80,6 +114,15 @@ class ManagerOperationsController extends Controller
             'occupancy_rate' => $occupancyRate,
             'total_refunds' => $totalRefunds,
             'top_movies' => $topMovies,
+            'charts' => [
+                'daily_ticket_sales' => $dailySales,
+                'revenue_by_theater' => $theaterRevenue,
+                'occupancy_by_show' => $occupancyByShow,
+                'top_movies' => $topMovies->map(fn (Movie $movie): array => [
+                    'movie_title' => $movie->title,
+                    'tickets_sold' => (int) $movie->tickets_sold,
+                ])->values(),
+            ],
             'upcoming_shows' => $upcomingShows,
         ], 'Cinema Manager dashboard retrieved.');
     }

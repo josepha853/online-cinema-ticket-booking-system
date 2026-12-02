@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Api;
 
 use App\Models\User;
+use App\Support\PasswordPolicy;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -40,8 +41,8 @@ class StaffRequest extends FormRequest
                     ->ignore($staff instanceof User ? $staff->getKey() : null, 'user_id'),
             ],
             'password' => $creating
-                ? ['required', 'string', 'min:12', 'confirmed']
-                : ['sometimes', 'string', 'min:12', 'confirmed'],
+                ? ['required', 'string', 'confirmed', PasswordPolicy::rule()]
+                : ['sometimes', 'string', 'confirmed', PasswordPolicy::rule()],
             'phone' => ['sometimes', 'nullable', 'string', 'max:32'],
             'status' => ['sometimes', 'string', 'in:active,inactive,suspended'],
             'role' => ['sometimes', 'string', 'in:staff,cinema_manager'],

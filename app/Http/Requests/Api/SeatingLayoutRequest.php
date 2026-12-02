@@ -3,7 +3,6 @@
 namespace App\Http\Requests\Api;
 
 use App\Models\Auditorium;
-use App\Models\Seat;
 use App\Models\SeatingLayout;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
@@ -24,7 +23,7 @@ class SeatingLayoutRequest extends CatalogRequest
             'layout_data.rows.*.seats' => ['required', 'array', 'min:1'],
             'layout_data.rows.*.seats.*' => ['required', 'integer', 'min:1'],
             'version' => [
-                ...$this->requiredOnCreate(),
+                'sometimes',
                 'integer',
                 'min:1',
                 Rule::unique('seating_layouts', 'version')
@@ -54,7 +53,6 @@ class SeatingLayoutRequest extends CatalogRequest
 
                 $rows = $layoutData['rows'] ?? [];
                 $rowLabels = [];
-                $positions = [];
                 $seatCount = 0;
 
                 foreach ($rows as $index => $row) {
@@ -71,7 +69,6 @@ class SeatingLayoutRequest extends CatalogRequest
                         }
 
                         $rowSeats[$seatNumber] = true;
-                        $positions[$label.':'.$seatNumber] = true;
                         $seatCount++;
                     }
                 }
@@ -84,26 +81,6 @@ class SeatingLayoutRequest extends CatalogRequest
 
                 if ($seatCount !== $auditorium->capacity) {
                     $validator->errors()->add('layout_data', 'The seating layout must contain exactly the auditorium capacity in seats.');
-                }
-
-                $existingSeats = Seat::query()
-                    ->where('aud_id', $auditorium->getKey())
-                    ->where('status', '!=', 'inactive')
-                    ->get(['row_label', 'seat_number']);
-
-                if ($existingSeats->isNotEmpty()) {
-                    if ($existingSeats->count() !== count($positions)) {
-                        $validator->errors()->add('layout_data', 'The seating layout must match the auditorium individual seat records.');
-
-                        return;
-                    }
-
-                    foreach ($existingSeats as $seat) {
-                        if (! isset($positions[$seat->row_label.':'.$seat->seat_number])) {
-                            $validator->errors()->add('layout_data', 'The seating layout must match the auditorium individual seat records.');
-                            break;
-                        }
-                    }
                 }
             },
         ];

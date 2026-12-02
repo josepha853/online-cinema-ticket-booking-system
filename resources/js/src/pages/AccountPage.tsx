@@ -67,6 +67,7 @@ import {
     payCustomerBookingWithWallet,
     removeFavorite,
     submitCustomerFeedback,
+    topUpCustomerWallet,
     updateCustomerPassword,
     updateCustomerProfile,
     WalletSummary,
@@ -244,7 +245,16 @@ export function AccountPage() {
             case 'payments':
                 return <PaymentsSection bookings={data.bookings} />;
             case 'wallet':
-                return <WalletSection wallet={data.wallet} transactions={data.walletTransactions} />;
+                return (
+                    <WalletSection
+                        wallet={data.wallet}
+                        transactions={data.walletTransactions}
+                        onTopUpComplete={async () => {
+                            setActionMessage('Simulated wallet top-up completed.');
+                            await refreshData();
+                        }}
+                    />
+                );
             case 'refunds':
                 return <RefundsSection bookings={data.bookings} />;
             case 'loyalty':
@@ -496,7 +506,7 @@ function OverviewSection({
                 {/* Left Column: Recent Bookings Table */}
                 <Paper className="customer-panel" elevation={0} sx={{ p: 2.5 }}>
                     <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
-                        <Typography variant="h6" sx={{ fontWeight: 800, color: '#fff', display: 'flex', alignItems: 'center', gap: 1 }}>
+                        <Typography variant="h6" sx={{ fontWeight: 800, color: 'text.primary', display: 'flex', alignItems: 'center', gap: 1 }}>
                             <Box sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: '#f5b942' }} />
                             Recent Bookings
                         </Typography>
@@ -525,7 +535,7 @@ function OverviewSection({
                                             #{idx + 1}
                                         </Typography>
                                         <Box>
-                                            <Typography variant="subtitle2" sx={{ fontWeight: 700, color: '#fff' }}>
+                                            <Typography variant="subtitle2" sx={{ fontWeight: 700, color: 'text.primary' }}>
                                                 {booking.show.movie.title}
                                             </Typography>
                                             <Typography variant="caption" sx={{ color: '#94a3b8' }}>
@@ -554,7 +564,7 @@ function OverviewSection({
                 {/* Right Column: Quick Action Grid & Next Screening */}
                 <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
                     <Paper className="customer-panel" elevation={0} sx={{ p: 2.5 }}>
-                        <Typography variant="h6" sx={{ fontWeight: 800, color: '#fff', mb: 2, display: 'flex', alignItems: 'center', gap: 1 }}>
+                        <Typography variant="h6" sx={{ fontWeight: 800, color: 'text.primary', mb: 2, display: 'flex', alignItems: 'center', gap: 1 }}>
                             ⚡ Quick Actions
                         </Typography>
                         <Box className="customer-quick-action-grid">
@@ -592,7 +602,7 @@ function OverviewSection({
                     {upcoming && (
                         <Paper className="customer-panel" elevation={0} sx={{ p: 2.5 }}>
                             <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 1.5 }}>
-                                <Typography variant="h6" sx={{ fontWeight: 800, color: '#fff' }}>
+                                <Typography variant="h6" sx={{ fontWeight: 800, color: 'text.primary' }}>
                                     🎬 Upcoming Show
                                 </Typography>
                                 <Button size="small" onClick={() => onNavigate('tickets')} sx={{ color: '#f5b942', fontWeight: 700 }}>
@@ -880,7 +890,35 @@ function PaymentCard({ booking, payment }: { booking: CustomerBooking; payment: 
     );
 }
 
-function WalletSection({ wallet, transactions }: { wallet: WalletSummary; transactions: WalletTransaction[] }) {
+function WalletSection({
+    wallet,
+    transactions,
+    onTopUpComplete,
+}: {
+    wallet: WalletSummary;
+    transactions: WalletTransaction[];
+    onTopUpComplete: () => Promise<void>;
+}) {
+    const [amount, setAmount] = useState('');
+    const [topUpError, setTopUpError] = useState('');
+    const [topUpLoading, setTopUpLoading] = useState(false);
+
+    async function handleTopUp(event: FormEvent<HTMLFormElement>) {
+        event.preventDefault();
+        setTopUpError('');
+        setTopUpLoading(true);
+
+        try {
+            await topUpCustomerWallet(Number(amount), crypto.randomUUID());
+            setAmount('');
+            await onTopUpComplete();
+        } catch (requestError) {
+            setTopUpError(getApiErrorMessage(requestError));
+        } finally {
+            setTopUpLoading(false);
+        }
+    }
+
     return (
         <>
             <Card className="customer-wallet-card">
@@ -892,6 +930,25 @@ function WalletSection({ wallet, transactions }: { wallet: WalletSummary; transa
                     <Typography color="text.secondary">
                         This balance can be used to pay for bookings and receive eligible refunds.
                     </Typography>
+                    <Box component="form" onSubmit={(event) => void handleTopUp(event)} sx={{ display: 'flex', gap: 1.5, flexWrap: 'wrap', mt: 2 }}>
+                        <TextField
+                            label="Top-up amount"
+                            type="number"
+                            value={amount}
+                            onChange={(event) => setAmount(event.target.value)}
+                            inputProps={{ min: 1, max: 1000000, step: '0.01' }}
+                            required
+                            disabled={topUpLoading}
+                            size="small"
+                        />
+                        <Button type="submit" variant="contained" disabled={topUpLoading || !amount}>
+                            {topUpLoading ? 'Processing…' : 'Simulate top-up'}
+                        </Button>
+                    </Box>
+                    {topUpError && <Alert severity="error" sx={{ mt: 2 }}>{topUpError}</Alert>}
+                    <Alert severity="info" sx={{ mt: 2 }}>
+                        Top-ups are simulated for local/testing only; no real payment is processed.
+                    </Alert>
                 </CardContent>
             </Card>
             <Box className="customer-section-spacer">
@@ -921,9 +978,6 @@ function WalletSection({ wallet, transactions }: { wallet: WalletSummary; transa
                 ) : (
                     <EmptyState text="Wallet credits and payments will appear here." />
                 )}
-                <Alert severity="info" className="customer-note">
-                    Wallet top-ups are not available yet. Refunds are added here automatically when applicable.
-                </Alert>
             </Box>
         </>
     );
@@ -1158,6 +1212,7 @@ function ReviewsSection({
                         fullWidth
                         label="Completed show"
                         value={showId}
+                        InputLabelProps={{ shrink: true }}
                         onChange={(event) => setShowId(event.target.value)}
                     >
                         {completedShows.map((booking) => (

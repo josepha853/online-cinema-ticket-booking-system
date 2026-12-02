@@ -19,7 +19,6 @@ use App\Services\BookingService;
 use App\Services\PaymentService;
 use App\Services\TicketQrService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
@@ -121,10 +120,10 @@ class BookingConcurrencyTest extends TestCase
             ->json('data.booking_id');
 
         $paymentId = $this->postJson("/api/v1/bookings/{$bookingId}/payments", [
-            'method' => 'mobile_money',
+            'method' => 'cash',
         ], ['Idempotency-Key' => 'cancel-pending-payment-1'])
             ->assertCreated()
-            ->json('data.payment_id');
+            ->json('data.payment.payment_id');
         $this->deleteJson("/api/v1/bookings/{$bookingId}")
             ->assertOk()
             ->assertJsonPath('data.status', 'cancelled');
@@ -176,60 +175,34 @@ class BookingConcurrencyTest extends TestCase
             $this->assertDatabaseCount('tickets', 0);
         }
 
-        $paymentId = $this->postJson("/api/v1/bookings/{$bookingId}/payments", [
-            'method' => 'mobile_money',
-        ], ['Idempotency-Key' => 'payment-intent-request-1'])
+        $headers = ['Idempotency-Key' => 'payment-intent-request-1'];
+        $paymentResponse = $this->postJson("/api/v1/bookings/{$bookingId}/payments", [
+            'method' => 'card',
+        ], $headers)
             ->assertCreated()
-            ->assertJsonPath('data.amount', '5000.00')
-            ->assertJsonPath('data.currency', 'RWF')
-            ->json('data.payment_id');
+            ->assertJsonPath('data.payment.amount', '5000.00')
+            ->assertJsonPath('data.payment.currency', 'RWF')
+            ->assertJsonPath('data.payment.method', 'card')
+            ->assertJsonPath('data.payment.status', 'paid')
+            ->assertJsonPath('data.booking.status', 'confirmed');
+        $paymentId = $paymentResponse->json('data.payment.payment_id');
 
         $this->postJson("/api/v1/bookings/{$bookingId}/payments", [
             'method' => 'card',
+        ], $headers)
+            ->assertOk()
+            ->assertJsonPath('data.payment.payment_id', $paymentId);
+        $this->postJson("/api/v1/bookings/{$bookingId}/payments", [
+            'method' => 'wallet',
         ], ['Idempotency-Key' => 'payment-intent-request-2'])->assertStatus(409);
         $this->postJson("/api/v1/bookings/{$bookingId}/payments", [
-            'method' => 'mobile_money',
-        ], ['Idempotency-Key' => 'payment-intent-request-1'])
-            ->assertOk()
-            ->assertJsonPath('data.payment_id', $paymentId);
-        $this->postJson("/api/v1/bookings/{$bookingId}/payments", [
-            'method' => 'mobile_money',
+            'method' => 'card',
             'amount' => 1,
-        ], ['Idempotency-Key' => 'payment-intent-request-2'])
+        ], ['Idempotency-Key' => 'payment-intent-request-3'])
             ->assertUnprocessable()
             ->assertJsonValidationErrors('amount');
 
-        $payment = Payment::query()->findOrFail($paymentId);
-        try {
-            app(PaymentService::class)->confirmVerifiedPayment(
-                $payment,
-                'provider-reference-'.$paymentId,
-                '4999.00',
-                'RWF',
-            );
-            $this->fail('A provider amount below the booking total must be rejected.');
-        } catch (BookingConflictException) {
-            $this->assertDatabaseHas('payments', [
-                'payment_id' => $paymentId,
-                'status' => 'pending',
-            ]);
-        }
-
-        $confirmed = app(PaymentService::class)->confirmVerifiedPayment(
-            $payment,
-            'provider-reference-'.$paymentId,
-            '5000.00',
-            'RWF',
-        );
-        $again = app(PaymentService::class)->confirmVerifiedPayment(
-            $payment,
-            'provider-reference-'.$paymentId,
-            '5000.00',
-            'RWF',
-        );
-
-        $this->assertSame('confirmed', $confirmed->status);
-        $this->assertSame('confirmed', $again->status);
+        $this->assertDatabaseHas('payments', ['payment_id' => $paymentId, 'method' => 'card', 'status' => 'paid']);
         $this->assertDatabaseCount('tickets', 1);
         $this->assertDatabaseHas('show_seats', [
             'show_id' => $show->getKey(),
@@ -302,7 +275,7 @@ class BookingConcurrencyTest extends TestCase
             ->assertJsonPath('data.balance', '1000.00');
     }
 
-    public function test_local_demo_payment_confirms_booking_without_wallet_funds_and_is_idempotent(): void
+    public function test_only_supported_payment_methods_are_exposed_and_legacy_methods_are_rejected(): void
     {
         $this->seed();
         $show = Show::query()->firstOrFail();
@@ -311,43 +284,239 @@ class BookingConcurrencyTest extends TestCase
         $customer = User::factory()->create(['role' => User::ROLE_CUSTOMER]);
         Sanctum::actingAs($customer);
 
-        $this->getJson('/api/v1/payment-options')
-            ->assertOk()
-            ->assertJsonPath('data.demo_enabled', true);
+        $options = $this->getJson("/api/v1/payment-options?show_id={$show->getKey()}")->assertOk();
+        $this->assertEqualsCanonicalizing(['card_enabled', 'cash_enabled'], array_keys($options->json('data')));
+        $this->assertTrue($options->json('data.card_enabled'));
         $this->hold($show, [$seatId])->assertCreated();
         $bookingId = $this->postJson("/api/v1/shows/{$show->getKey()}/bookings", [
             'items' => [['seat_id' => $seatId, 'ticket_type_id' => $ticketType->getKey()]],
-        ], ['Idempotency-Key' => 'demo-booking-request-1'])
+        ], ['Idempotency-Key' => 'legacy-method-booking-1'])
             ->assertCreated()
-            ->assertJsonPath('data.status', 'pending')
             ->json('data.booking_id');
 
-        $paymentRequest = ['method' => 'demo'];
-        $headers = ['Idempotency-Key' => 'demo-payment-request-1'];
-        $response = $this->postJson("/api/v1/bookings/{$bookingId}/payments", $paymentRequest, $headers)
+        Http::fake();
+        foreach (['demo', 'mobile_money', 'mtn_momo', 'airtel_money'] as $index => $method) {
+            $this->postJson("/api/v1/bookings/{$bookingId}/payments", [
+                'method' => $method,
+            ], ['Idempotency-Key' => 'legacy-payment-'.$index.'-key'])
+                ->assertUnprocessable()
+                ->assertJsonValidationErrors('method');
+        }
+        Http::assertNothingSent();
+        $this->assertDatabaseCount('payments', 0);
+    }
+
+    public function test_checkout_quote_applies_promotion_without_reserving_inventory_or_usage(): void
+    {
+        $this->seed();
+        config([
+            'cinema.checkout.booking_fee_type' => 'fixed',
+            'cinema.checkout.booking_fee_value' => '300',
+        ]);
+        $show = Show::query()->firstOrFail();
+        $ticketType = $show->ticketTypes()->where('name', 'Standard')->firstOrFail();
+        $seatId = Seat::query()->where('aud_id', $show->aud_id)->value('seat_id');
+        $customer = User::factory()->create(['role' => User::ROLE_CUSTOMER]);
+        $promotion = Promotion::query()->create([
+            'code' => 'QUOTE10',
+            'discount_type' => 'percentage',
+            'discount_value' => 10,
+            'start_date' => now()->subDay()->toDateString(),
+            'expiry_date' => now()->addDay()->toDateString(),
+            'usage_limit' => 5,
+            'status' => 'active',
+        ]);
+        Sanctum::actingAs($customer);
+        $this->hold($show, [$seatId])->assertCreated();
+
+        $this->postJson("/api/v1/shows/{$show->getKey()}/booking-quotes", [
+            'items' => [['seat_id' => $seatId, 'ticket_type_id' => $ticketType->getKey()]],
+            'promotion_code' => 'quote10',
+        ])->assertOk()
+            ->assertJsonPath('data.subtotal', '5000.00')
+            ->assertJsonPath('data.promotion_discount', '500.00')
+            ->assertJsonPath('data.booking_fee', '300.00')
+            ->assertJsonPath('data.total', '4800.00');
+
+        $this->assertSame(40, $ticketType->fresh()->quantity_remaining);
+        $this->assertDatabaseCount('bookings', 0);
+        $this->assertDatabaseCount('promotion_usage', 0);
+        $this->assertDatabaseHas('show_seats', [
+            'show_id' => $show->getKey(),
+            'seat_id' => $seatId,
+            'status' => 'held',
+            'held_by' => $customer->getKey(),
+        ]);
+        $this->assertSame('QUOTE10', $promotion->fresh()->code);
+    }
+
+    public function test_simulated_card_payment_is_gated_and_never_accepts_card_details(): void
+    {
+        $this->seed();
+        $show = Show::query()->firstOrFail();
+        $ticketType = $show->ticketTypes()->where('name', 'Standard')->firstOrFail();
+        $seatId = Seat::query()->where('aud_id', $show->aud_id)->value('seat_id');
+        $customer = User::factory()->create(['role' => User::ROLE_CUSTOMER]);
+        Sanctum::actingAs($customer);
+        $this->getJson('/api/v1/payment-options')
+            ->assertOk()
+            ->assertJsonPath('data.card_enabled', true);
+        $this->hold($show, [$seatId])->assertCreated();
+        $bookingId = $this->postJson("/api/v1/shows/{$show->getKey()}/bookings", [
+            'items' => [['seat_id' => $seatId, 'ticket_type_id' => $ticketType->getKey()]],
+        ], ['Idempotency-Key' => 'card-booking-request-1'])
             ->assertCreated()
-            ->assertJsonPath('message', 'Demo payment completed. No real money was charged.')
-            ->assertJsonPath('data.payment.method', 'demo')
+            ->json('data.booking_id');
+
+        $headers = ['Idempotency-Key' => 'card-payment-request-1'];
+        $this->postJson("/api/v1/bookings/{$bookingId}/payments", [
+            'method' => 'card',
+            'card_number' => '4242424242424242',
+        ], $headers)->assertUnprocessable()
+            ->assertJsonValidationErrors('card_number');
+        $this->assertDatabaseCount('payments', 0);
+
+        $this->postJson("/api/v1/bookings/{$bookingId}/payments", [
+            'method' => 'card',
+        ], $headers)->assertCreated()
+            ->assertJsonPath('data.payment.method', 'card')
             ->assertJsonPath('data.payment.status', 'paid')
             ->assertJsonPath('data.booking.status', 'confirmed');
 
-        $paymentId = $response->json('data.payment.payment_id');
-        $this->postJson("/api/v1/bookings/{$bookingId}/payments", $paymentRequest, $headers)
+        $this->assertDatabaseHas('payments', [
+            'booking_id' => $bookingId,
+            'method' => 'card',
+            'status' => 'paid',
+        ]);
+        $cardAudit = AuditLog::query()->where('action', 'payment.card_simulated')->firstOrFail();
+        $this->assertFalse($cardAudit->details['real_money_charged']);
+        $this->assertDatabaseCount('tickets', 1);
+    }
+
+    public function test_cash_pickup_reserves_inventory_until_cutoff_and_collection_issues_tickets(): void
+    {
+        $this->seed();
+        $show = Show::query()->firstOrFail();
+        $start = now()->addHours(2);
+        $show->update([
+            'show_date' => $start->toDateString(),
+            'start_time' => $start->format('H:i:s'),
+        ]);
+        $ticketType = $show->ticketTypes()->where('name', 'Standard')->firstOrFail();
+        $seatId = Seat::query()->where('aud_id', $show->aud_id)->value('seat_id');
+        $customer = User::factory()->create(['role' => User::ROLE_CUSTOMER]);
+        Sanctum::actingAs($customer);
+        $this->getJson("/api/v1/payment-options?show_id={$show->getKey()}")
             ->assertOk()
-            ->assertJsonPath('data.payment.payment_id', $paymentId)
+            ->assertJsonPath('data.cash_enabled', true);
+        $this->hold($show, [$seatId])->assertCreated();
+        $bookingId = $this->postJson("/api/v1/shows/{$show->getKey()}/bookings", [
+            'items' => [['seat_id' => $seatId, 'ticket_type_id' => $ticketType->getKey()]],
+        ], ['Idempotency-Key' => 'cash-booking-request-1'])
+            ->assertCreated()
+            ->json('data.booking_id');
+
+        $paymentId = $this->postJson("/api/v1/bookings/{$bookingId}/payments", [
+            'method' => 'cash',
+        ], ['Idempotency-Key' => 'cash-payment-request-1'])
+            ->assertCreated()
+            ->assertJsonPath('data.payment.status', 'pending')
+            ->assertJsonPath('data.booking.status', 'pending')
+            ->json('data.payment.payment_id');
+
+        $expectedDeadline = $start->copy()->subMinutes(30)->toDateTimeString();
+        $this->assertSame($expectedDeadline, Booking::query()->findOrFail($bookingId)->expires_at->toDateTimeString());
+        $this->assertDatabaseHas('show_seats', [
+            'show_id' => $show->getKey(),
+            'seat_id' => $seatId,
+            'status' => 'reserved',
+            'held_by' => $customer->getKey(),
+            'hold_expires_at' => $expectedDeadline,
+        ]);
+        $this->assertSame(39, $ticketType->fresh()->quantity_remaining);
+        $this->assertDatabaseCount('tickets', 0);
+
+        $staff = User::factory()->create(['role' => User::ROLE_STAFF]);
+        Sanctum::actingAs($staff);
+        $this->postJson("/api/v1/staff/cash-collections/{$paymentId}/collect")
+            ->assertOk()
+            ->assertJsonPath('data.status', 'paid')
             ->assertJsonPath('data.booking.status', 'confirmed');
 
-        $this->assertDatabaseCount('wallets', 0);
-        $this->assertDatabaseCount('wallet_transactions', 0);
-        $this->assertDatabaseCount('payments', 1);
+        $this->assertDatabaseHas('show_seats', [
+            'show_id' => $show->getKey(),
+            'seat_id' => $seatId,
+            'status' => 'booked',
+            'held_by' => null,
+        ]);
         $this->assertDatabaseCount('tickets', 1);
         $this->assertDatabaseHas('audit_logs', [
-            'action' => 'payment.demo_completed',
+            'user_id' => $staff->getKey(),
+            'action' => 'staff.cash_collected',
             'target_id' => (string) $paymentId,
         ]);
     }
 
-    public function test_demo_payments_are_rejected_outside_local_and_testing_environments(): void
+    public function test_cash_pickup_is_unavailable_inside_the_notice_window_and_expiry_releases_inventory(): void
+    {
+        $this->seed();
+        $show = Show::query()->firstOrFail();
+        $start = now()->addMinutes(45);
+        $show->update([
+            'show_date' => $start->toDateString(),
+            'start_time' => $start->format('H:i:s'),
+        ]);
+        $ticketType = $show->ticketTypes()->where('name', 'Standard')->firstOrFail();
+        $seatId = Seat::query()->where('aud_id', $show->aud_id)->value('seat_id');
+        $customer = User::factory()->create(['role' => User::ROLE_CUSTOMER]);
+        Sanctum::actingAs($customer);
+        $this->getJson("/api/v1/payment-options?show_id={$show->getKey()}")
+            ->assertOk()
+            ->assertJsonPath('data.cash_enabled', false);
+        $this->hold($show, [$seatId])->assertCreated();
+        $bookingId = $this->postJson("/api/v1/shows/{$show->getKey()}/bookings", [
+            'items' => [['seat_id' => $seatId, 'ticket_type_id' => $ticketType->getKey()]],
+        ], ['Idempotency-Key' => 'cash-window-booking-1'])
+            ->assertCreated()
+            ->json('data.booking_id');
+
+        $this->postJson("/api/v1/bookings/{$bookingId}/payments", [
+            'method' => 'cash',
+        ], ['Idempotency-Key' => 'cash-window-payment-1'])->assertStatus(409);
+        $this->assertDatabaseCount('payments', 0);
+
+        $start = now()->addHours(2);
+        $show->update([
+            'show_date' => $start->toDateString(),
+            'start_time' => $start->format('H:i:s'),
+        ]);
+        $paymentId = $this->postJson("/api/v1/bookings/{$bookingId}/payments", [
+            'method' => 'cash',
+        ], ['Idempotency-Key' => 'cash-expiry-payment-1'])
+            ->assertCreated()
+            ->json('data.payment.payment_id');
+
+        $deadline = $start->copy()->subMinutes(30);
+        $this->travelTo($deadline);
+        $this->assertSame(1, app(BookingService::class)->expirePendingBookings((int) $show->getKey()));
+        $this->assertDatabaseHas('bookings', [
+            'booking_id' => $bookingId,
+            'status' => 'expired',
+        ]);
+        $this->assertDatabaseHas('payments', [
+            'payment_id' => $paymentId,
+            'status' => 'cancelled',
+        ]);
+        $this->assertDatabaseHas('show_seats', [
+            'show_id' => $show->getKey(),
+            'seat_id' => $seatId,
+            'status' => 'available',
+        ]);
+        $this->assertSame(40, $ticketType->fresh()->quantity_remaining);
+        $this->travelBack();
+    }
+
+    public function test_simulated_card_is_disabled_outside_local_and_legacy_methods_are_rejected(): void
     {
         $this->seed();
         $show = Show::query()->firstOrFail();
@@ -358,18 +527,23 @@ class BookingConcurrencyTest extends TestCase
         $this->hold($show, [$seatId])->assertCreated();
         $bookingId = $this->postJson("/api/v1/shows/{$show->getKey()}/bookings", [
             'items' => [['seat_id' => $seatId, 'ticket_type_id' => $ticketType->getKey()]],
-        ], ['Idempotency-Key' => 'demo-production-booking-1'])
+        ], ['Idempotency-Key' => 'production-payment-booking-1'])
             ->assertCreated()
             ->json('data.booking_id');
 
         config(['app.env' => 'production']);
-        $this->getJson('/api/v1/payment-options')
-            ->assertOk()
-            ->assertJsonPath('data.demo_enabled', false);
+        $options = $this->getJson("/api/v1/payment-options?show_id={$show->getKey()}")->assertOk();
+        $this->assertEqualsCanonicalizing(['card_enabled', 'cash_enabled'], array_keys($options->json('data')));
+        $this->assertFalse($options->json('data.card_enabled'));
+        $this->postJson("/api/v1/bookings/{$bookingId}/payments", [
+            'method' => 'card',
+        ], ['Idempotency-Key' => 'card-production-payment-1'])
+            ->assertStatus(409);
         $this->postJson("/api/v1/bookings/{$bookingId}/payments", [
             'method' => 'demo',
         ], ['Idempotency-Key' => 'demo-production-payment-1'])
-            ->assertStatus(409);
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('method');
 
         $this->assertDatabaseHas('bookings', [
             'booking_id' => $bookingId,
@@ -629,162 +803,8 @@ class BookingConcurrencyTest extends TestCase
             'status' => 'booked',
         ]);
         $this->postJson("/api/v1/bookings/{$bookingId}/payments", [
-            'method' => 'mobile_money',
-        ], ['Idempotency-Key' => 'free-payment-request-1'])->assertForbidden();
-    }
-
-    public function test_mtn_momo_payment_is_sent_and_only_confirmed_after_verified_status(): void
-    {
-        $this->seed();
-        config([
-            'services.mtn_momo.base_url' => 'https://sandbox.momodeveloper.mtn.com',
-            'services.mtn_momo.target_environment' => 'sandbox',
-            'services.mtn_momo.subscription_key' => 'test-subscription-key',
-            'services.mtn_momo.api_user' => 'test-api-user',
-            'services.mtn_momo.api_key' => 'test-api-key',
-        ]);
-        $show = Show::query()->firstOrFail();
-        $ticketType = $show->ticketTypes()->where('name', 'Standard')->firstOrFail();
-        $seatId = Seat::query()->where('aud_id', $show->aud_id)->value('seat_id');
-        $customer = User::factory()->create(['role' => User::ROLE_CUSTOMER]);
-        Sanctum::actingAs($customer);
-        $this->hold($show, [$seatId])->assertCreated();
-        $bookingId = $this->postJson("/api/v1/shows/{$show->getKey()}/bookings", [
-            'items' => [['seat_id' => $seatId, 'ticket_type_id' => $ticketType->getKey()]],
-        ], ['Idempotency-Key' => 'mtn-booking-request-1'])
-            ->assertCreated()
-            ->json('data.booking_id');
-        $this->travel(9)->minutes();
-
-        $statusChecks = 0;
-        Http::fake(function ($request) use (&$statusChecks) {
-            if (str_ends_with($request->url(), '/collection/token/')) {
-                return Http::response(['access_token' => 'mtn-test-token', 'expires_in' => 3600]);
-            }
-            if ($request->method() === 'GET' && str_contains($request->url(), '/collection/v1_0/requesttopay/')) {
-                $statusChecks++;
-
-                return $statusChecks === 1
-                    ? Http::response([], 404)
-                    : Http::response(['status' => 'SUCCESSFUL', 'amount' => '5000.00', 'currency' => 'RWF']);
-            }
-            if ($request->method() === 'POST' && str_ends_with($request->url(), '/collection/v1_0/requesttopay')) {
-                return Http::response([], 202);
-            }
-
-            return Http::response([], 404);
-        });
-
-        $paymentId = $this->postJson("/api/v1/bookings/{$bookingId}/payments", [
-            'method' => 'mtn_momo',
-            'payer_phone' => '078 123 4567',
-        ], ['Idempotency-Key' => 'mtn-payment-request-1'])
-            ->assertCreated()
-            ->assertJsonPath('data.method', 'mtn_momo')
-            ->assertJsonPath('data.status', 'pending')
-            ->assertJsonMissingPath('data.payer_phone')
-            ->json('data.payment_id');
-
-        $payment = Payment::query()->findOrFail($paymentId);
-        $this->assertSame('250781234567', $payment->payer_phone);
-        $this->assertNotSame('250781234567', DB::table('payments')->where('payment_id', $paymentId)->value('payer_phone'));
-        $this->assertDatabaseHas('bookings', [
-            'booking_id' => $bookingId,
-            'status' => 'pending',
-        ]);
-        $extendedBooking = Booking::query()->findOrFail($bookingId);
-        $reservedSeat = ShowSeat::query()->where('show_id', $show->getKey())->where('seat_id', $seatId)->firstOrFail();
-        $this->assertTrue($extendedBooking->expires_at->gt(now()->addMinutes(9)));
-        $this->assertSame(
-            $extendedBooking->expires_at->timestamp,
-            $reservedSeat->hold_expires_at->timestamp,
-        );
-        $this->assertDatabaseCount('tickets', 0);
-
-        Http::assertSent(function ($request) {
-            return $request->method() === 'POST'
-                && str_ends_with($request->url(), '/collection/v1_0/requesttopay')
-                && $request->hasHeader('X-Target-Environment', 'sandbox')
-                && $request->data()['payer']['partyId'] === '250781234567';
-        });
-
-        Sanctum::actingAs(User::factory()->create(['role' => User::ROLE_CUSTOMER]));
-        $this->getJson("/api/v1/payments/{$paymentId}")->assertForbidden();
-        Sanctum::actingAs($customer);
-        $this->getJson("/api/v1/payments/{$paymentId}")
-            ->assertOk()
-            ->assertJsonPath('data.status', 'paid');
-        $this->assertDatabaseHas('bookings', [
-            'booking_id' => $bookingId,
-            'status' => 'confirmed',
-        ]);
-        $this->assertDatabaseCount('tickets', 1);
-        $this->travelBack();
-    }
-
-    public function test_airtel_money_sends_local_msisdn_and_idempotent_retries_do_not_resend_prompt(): void
-    {
-        $this->seed();
-        config([
-            'services.airtel_money.base_url' => 'https://openapiuat.airtel.africa',
-            'services.airtel_money.client_id' => 'test-airtel-client',
-            'services.airtel_money.client_secret' => 'test-airtel-secret',
-        ]);
-        $show = Show::query()->firstOrFail();
-        $ticketType = $show->ticketTypes()->where('name', 'Standard')->firstOrFail();
-        $seatId = Seat::query()->where('aud_id', $show->aud_id)->value('seat_id');
-        $customer = User::factory()->create(['role' => User::ROLE_CUSTOMER]);
-        Sanctum::actingAs($customer);
-        $this->hold($show, [$seatId])->assertCreated();
-        $bookingId = $this->postJson("/api/v1/shows/{$show->getKey()}/bookings", [
-            'items' => [['seat_id' => $seatId, 'ticket_type_id' => $ticketType->getKey()]],
-        ], ['Idempotency-Key' => 'airtel-booking-request-1'])
-            ->assertCreated()
-            ->json('data.booking_id');
-
-        $statusChecks = 0;
-        $promptRequests = 0;
-        Http::fake(function ($request) use (&$statusChecks, &$promptRequests) {
-            if (str_ends_with($request->url(), '/auth/oauth2/token')) {
-                return Http::response(['access_token' => 'airtel-test-token', 'expires_in' => 3600]);
-            }
-            if ($request->method() === 'GET' && str_contains($request->url(), '/standard/v1/payments/')) {
-                $statusChecks++;
-
-                return $statusChecks === 1
-                    ? Http::response([], 404)
-                    : Http::response(['data' => ['transaction' => ['status' => 'TIP']]]);
-            }
-            if ($request->method() === 'POST' && str_ends_with($request->url(), '/merchant/v1/payments/')) {
-                $promptRequests++;
-
-                return Http::response([], 200);
-            }
-
-            return Http::response([], 404);
-        });
-
-        $paymentRequest = [
-            'method' => 'airtel_money',
-            'payer_phone' => '0781234567',
-        ];
-        $headers = ['Idempotency-Key' => 'airtel-payment-request-1'];
-        $paymentId = $this->postJson("/api/v1/bookings/{$bookingId}/payments", $paymentRequest, $headers)
-            ->assertCreated()
-            ->assertJsonPath('data.status', 'pending')
-            ->json('data.payment_id');
-        $this->postJson("/api/v1/bookings/{$bookingId}/payments", $paymentRequest, $headers)
-            ->assertOk()
-            ->assertJsonPath('data.payment_id', $paymentId)
-            ->assertJsonPath('data.status', 'pending');
-
-        Http::assertSent(function ($request) {
-            return $request->method() === 'POST'
-                && str_ends_with($request->url(), '/merchant/v1/payments/')
-                && $request->data()['subscriber']['msisdn'] === '781234567'
-                && $request->data()['transaction']['currency'] === 'RWF';
-        });
-        $this->assertSame(1, $promptRequests);
+            'method' => 'wallet',
+        ], ['Idempotency-Key' => 'free-payment-request-1'])->assertStatus(409);
     }
 
     public function test_paid_cancellation_refunds_once_and_restores_tickets_seats_and_loyalty(): void

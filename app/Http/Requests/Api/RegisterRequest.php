@@ -3,7 +3,7 @@
 namespace App\Http\Requests\Api;
 
 use Illuminate\Foundation\Http\FormRequest;
-use Illuminate\Validation\Rules\Password;
+use App\Support\PasswordPolicy;
 
 class RegisterRequest extends FormRequest
 {
@@ -26,8 +26,8 @@ class RegisterRequest extends FormRequest
         return [
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'email', 'max:255', 'unique:users,email'],
-            'password' => ['required', 'confirmed', Password::min(12)],
-            'phone' => ['sometimes', 'nullable', 'string', 'max:32'],
+            'password' => ['required', 'confirmed', PasswordPolicy::rule()],
+            'phone' => ['sometimes', 'nullable', 'regex:/^(078|079|073)[0-9]{7}$/'],
         ];
     }
 }

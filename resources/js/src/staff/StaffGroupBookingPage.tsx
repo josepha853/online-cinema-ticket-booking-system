@@ -37,7 +37,7 @@ export function StaffGroupBookingPage() {
     const [seats, setSeats] = useState<SeatItem[]>([]);
     const [selectedSeatIds, setSelectedSeatIds] = useState<number[]>([]);
     const [selectedTicketTypeId, setSelectedTicketTypeId] = useState<number | ''>('');
-    const [paymentMethod, setPaymentMethod] = useState<'cash' | 'demo' | 'mtn_momo' | 'airtel_money'>('cash');
+    const [paymentMethod, setPaymentMethod] = useState<'cash'>('cash');
 
     const [customerName, setCustomerName] = useState('');
     const [customerEmail, setCustomerEmail] = useState('');
@@ -194,12 +194,12 @@ export function StaffGroupBookingPage() {
                 <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', lg: '1.2fr 0.8fr' }, gap: 3 }}>
                     {/* Left: Show, Ticket Type, and Interactive Seat Map */}
                     <Paper className="staff-glass-card" elevation={0}>
-                        <Typography variant="h6" sx={{ mb: 2, fontWeight: 700, color: '#fff' }}>
+                        <Typography variant="h6" sx={{ mb: 2, fontWeight: 700, color: 'text.primary' }}>
                             1. Select Screening & Ticket Tier
                         </Typography>
                         <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' }, gap: 2, mb: 3 }}>
                             <FormControl fullWidth>
-                                <InputLabel id="show-select-label">Screening Show</InputLabel>
+                                <InputLabel id="show-select-label" shrink>Screening Show</InputLabel>
                                 <Select
                                     labelId="show-select-label"
                                     value={selectedShowId}
@@ -221,7 +221,7 @@ export function StaffGroupBookingPage() {
                             </FormControl>
 
                             <FormControl fullWidth>
-                                <InputLabel id="tier-select-label">Ticket Type</InputLabel>
+                                <InputLabel id="tier-select-label" shrink>Ticket Type</InputLabel>
                                 <Select
                                     labelId="tier-select-label"
                                     value={selectedTicketTypeId}
@@ -238,11 +238,11 @@ export function StaffGroupBookingPage() {
                         </Box>
 
                         <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
-                            <Typography variant="h6" sx={{ fontWeight: 700, color: '#fff' }}>
+                            <Typography variant="h6" sx={{ fontWeight: 700, color: 'text.primary' }}>
                                 2. Pick Seats ({selectedSeatIds.length} selected)
                             </Typography>
                             <Box sx={{ display: 'flex', gap: 1.5 }}>
-                                <Chip size="small" label="Available" sx={{ bgcolor: 'rgba(255,255,255,0.1)', color: '#fff' }} />
+                                <Chip size="small" label="Available" sx={{ bgcolor: 'action.hover', color: 'text.primary' }} />
                                 <Chip size="small" label="Selected" sx={{ bgcolor: '#e11d48', color: '#fff' }} />
                                 <Chip size="small" label="Occupied" sx={{ bgcolor: 'rgba(239,68,68,0.2)', color: '#f87171' }} />
                             </Box>
@@ -305,7 +305,7 @@ export function StaffGroupBookingPage() {
 
                     {/* Right: Customer & Organization Details, Payment */}
                     <Paper className="staff-glass-card" elevation={0}>
-                        <Typography variant="h6" sx={{ mb: 2, fontWeight: 700, color: '#fff' }}>
+                        <Typography variant="h6" sx={{ mb: 2, fontWeight: 700, color: 'text.primary' }}>
                             3. Customer or Group Details
                         </Typography>
                         <form onSubmit={handleSubmit}>
@@ -339,17 +339,14 @@ export function StaffGroupBookingPage() {
                             </Box>
 
                             <FormControl fullWidth sx={{ mb: 3 }}>
-                                <InputLabel id="payment-method-label">Payment Collection</InputLabel>
+                                <InputLabel id="payment-method-label" shrink>Payment Collection</InputLabel>
                                 <Select
                                     labelId="payment-method-label"
                                     value={paymentMethod}
                                     label="Payment Collection"
-                                    onChange={(e) => setPaymentMethod(e.target.value as any)}
+                                    onChange={() => setPaymentMethod('cash')}
                                 >
                                     <MenuItem value="cash">Cash Collected at Counter (Paid Now)</MenuItem>
-                                    <MenuItem value="demo">Demo / Voucher Payment</MenuItem>
-                                    <MenuItem value="mtn_momo">MTN Mobile Money</MenuItem>
-                                    <MenuItem value="airtel_money">Airtel Money</MenuItem>
                                 </Select>
                             </FormControl>
 

@@ -81,7 +81,7 @@ export function StaffCashCollectionPage() {
                 </Box>
                 <Box sx={{ display: 'flex', gap: 2, alignItems: 'center' }}>
                     <FormControl size="small" sx={{ minWidth: 150 }}>
-                        <InputLabel id="filter-status-label">Payment Status</InputLabel>
+                        <InputLabel id="filter-status-label" shrink>Payment Status</InputLabel>
                         <Select
                             labelId="filter-status-label"
                             value={filterStatus}
@@ -138,7 +138,7 @@ export function StaffCashCollectionPage() {
 
                                     return (
                                         <TableRow key={pmt.payment_id} hover>
-                                            <TableCell sx={{ color: '#fff', fontWeight: 700, fontFamily: 'monospace' }}>
+                                            <TableCell sx={{ color: 'text.primary', fontWeight: 700, fontFamily: 'monospace' }}>
                                                 {pmt.booking?.booking_reference || `#${pmt.booking_id}`}
                                             </TableCell>
                                             <TableCell sx={{ color: '#e2e8f0' }}>

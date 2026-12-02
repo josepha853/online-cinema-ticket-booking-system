@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\Api\AdminDashboardController;
 use App\Http\Controllers\Api\AuditoriumController;
 use App\Http\Controllers\Api\BookingController;
 use App\Http\Controllers\Api\CancellationPolicyController;
@@ -31,10 +32,15 @@ use App\Http\Controllers\Api\WalletController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->group(function () {
+    Route::get('/catalog/filters', [PublicCatalogController::class, 'filters']);
     Route::get('/catalog/movies', [PublicCatalogController::class, 'movies']);
     Route::get('/catalog/shows/{show}', [PublicCatalogController::class, 'show']);
 
     Route::post('/auth/register', [AuthController::class, 'register'])->middleware('throttle:5,1');
+    Route::post('/auth/verify-email', [AuthController::class, 'verifyEmail'])->middleware('throttle:10,1');
+    Route::post('/auth/resend-otp', [AuthController::class, 'resendOtp'])->middleware('throttle:3,1');
+    Route::post('/email/resend-verification', [AuthController::class, 'resendOtp'])
+        ->middleware('throttle:3,1');
     Route::post('/auth/login', [AuthController::class, 'login'])->middleware('throttle:5,1');
     Route::post('/auth/forgot-password', [AuthController::class, 'forgotPassword'])->middleware('throttle:3,1');
     Route::post('/auth/reset-password', [AuthController::class, 'resetPassword'])->middleware('throttle:5,1');
@@ -51,8 +57,10 @@ Route::prefix('v1')->group(function () {
                 Route::get('/payment-options', [PaymentController::class, 'options']);
                 Route::post('/shows/{show}/seat-holds', [ShowSeatController::class, 'hold'])->middleware('throttle:30,1');
                 Route::delete('/shows/{show}/seat-holds', [ShowSeatController::class, 'release']);
+                Route::post('/shows/{show}/booking-quotes', [BookingController::class, 'quote'])->middleware('throttle:30,1');
                 Route::post('/shows/{show}/bookings', [BookingController::class, 'store'])->middleware('throttle:30,1');
                 Route::get('/wallet', [WalletController::class, 'show']);
+                Route::post('/wallet/top-ups', [WalletController::class, 'topUp'])->middleware('throttle:10,1');
                 Route::get('/wallet/transactions', [WalletController::class, 'transactions']);
                 Route::get('/loyalty', [CustomerLoyaltyController::class, 'show']);
                 Route::get('/loyalty/transactions', [CustomerLoyaltyController::class, 'transactions']);
@@ -100,6 +108,7 @@ Route::prefix('v1')->group(function () {
                 ->middleware('throttle:60,1');
 
             Route::prefix('admin')->middleware('role:admin')->group(function () {
+                Route::get('/dashboard', [AdminDashboardController::class, 'show']);
                 Route::apiResource('users', UserController::class);
                 Route::apiResource('staff', StaffController::class);
                 Route::apiResource('theaters', TheaterController::class);

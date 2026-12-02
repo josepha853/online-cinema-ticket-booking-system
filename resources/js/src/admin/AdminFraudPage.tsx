@@ -130,6 +130,7 @@ export function AdminFraudPage() {
                     label="Signal status"
                     size="small"
                     value={statusFilter}
+                    InputLabelProps={{ shrink: true }}
                     onChange={(event) => {
                         setStatusFilter(event.target.value);
                         setPage(1);

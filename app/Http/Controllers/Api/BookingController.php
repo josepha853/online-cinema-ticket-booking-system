@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Exceptions\BookingConflictException;
 use App\Http\Requests\Api\CancelBookingRequest;
 use App\Http\Requests\Api\CreateBookingRequest;
+use App\Http\Requests\Api\QuoteBookingRequest;
 use App\Http\Requests\Api\RescheduleBookingRequest;
 use App\Models\AuditLog;
 use App\Models\Booking;
@@ -18,6 +19,24 @@ use Illuminate\Support\Facades\Gate;
 
 class BookingController extends CatalogController
 {
+    public function quote(QuoteBookingRequest $request, Show $show, BookingService $bookings): JsonResponse
+    {
+        try {
+            $data = $request->validated();
+            $quote = $bookings->quote(
+                $request->user(),
+                $show,
+                $data['items'],
+                $data['promotion_code'] ?? null,
+                (int) ($data['loyalty_points'] ?? 0),
+            );
+        } catch (BookingConflictException $exception) {
+            return ApiResponse::error($exception->getMessage(), 409);
+        }
+
+        return ApiResponse::success($quote, 'Checkout quote retrieved.');
+    }
+
     public function index(Request $request): JsonResponse
     {
         Gate::authorize('viewAny', Booking::class);

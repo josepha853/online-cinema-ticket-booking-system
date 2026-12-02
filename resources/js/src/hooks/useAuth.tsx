@@ -29,7 +29,8 @@ interface AuthContextValue {
         phone?: string;
         password: string;
         password_confirmation: string;
-    }) => Promise<void>;
+    }) => Promise<{ email: string }>;
+    verifyEmail: (email: string, otp: string) => Promise<AuthUser>;
     signOut: () => Promise<void>;
     retrySessionCheck: () => void;
     updateUser: (user: AuthUser) => void;
@@ -86,11 +87,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         phone?: string;
         password: string;
         password_confirmation: string;
-    }): Promise<void> {
+    }): Promise<{ email: string }> {
         setAuthError(null);
-        const response = await api.post<AuthResponse>('/auth/register', values);
+        const response = await api.post<{ data: { email: string } }>('/auth/register', values);
+        return response.data.data;
+    }
+
+    async function verifyEmail(email: string, otp: string): Promise<AuthUser> {
+        setAuthError(null);
+        const response = await api.post<AuthResponse>('/auth/verify-email', { email, otp });
         window.sessionStorage.setItem(authTokenStorageKey, response.data.data.token);
         setUser(response.data.data.user);
+        return response.data.data.user;
     }
 
     async function signOut(): Promise<void> {
@@ -109,6 +117,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             authError,
             signIn,
             signUp,
+            verifyEmail,
             signOut,
             retrySessionCheck: checkSession,
             updateUser: setUser,

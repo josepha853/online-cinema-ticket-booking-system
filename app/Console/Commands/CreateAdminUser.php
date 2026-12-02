@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use Illuminate\Console\Command;
 use App\Models\User;
+use App\Support\PasswordPolicy;
 
 class CreateAdminUser extends Command
 {
@@ -41,22 +42,24 @@ class CreateAdminUser extends Command
             return self::FAILURE;
         }
 
-        $password = (string) $this->secret('Password (at least 12 characters)');
+        $password = (string) $this->secret('Password (at least 8 characters, with an uppercase letter, a number, and a symbol)');
         $confirmation = (string) $this->secret('Confirm password');
 
-        if (strlen($password) < 12 || $password !== $confirmation) {
-            $this->error('Passwords must match and contain at least 12 characters.');
+        if (! PasswordPolicy::accepts($password) || $password !== $confirmation) {
+            $this->error('Passwords must match and contain at least 8 characters, an uppercase letter, a number, and a symbol.');
 
             return self::FAILURE;
         }
 
-        User::create([
+        $admin = User::make([
             'name' => $name,
             'email' => $email,
             'password' => $password,
             'role' => 'admin',
             'status' => 'active',
         ]);
+        $admin->email_verified_at = now();
+        $admin->save();
 
         $this->info('Administrator created successfully.');
 

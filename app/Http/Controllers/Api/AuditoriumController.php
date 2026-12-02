@@ -24,7 +24,10 @@ class AuditoriumController extends CatalogController
 
     public function show(Auditorium $auditorium): JsonResponse
     {
-        return ApiResponse::success($auditorium, 'Auditorium retrieved.');
+        return ApiResponse::success([
+            ...$auditorium->toArray(),
+            'has_active_shows' => $auditorium->hasActiveShows(),
+        ], 'Auditorium retrieved.');
     }
 
     public function store(AuditoriumRequest $request): JsonResponse

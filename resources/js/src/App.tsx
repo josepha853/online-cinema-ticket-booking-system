@@ -6,6 +6,7 @@ import { AuthProvider } from './hooks/useAuth';
 import { AuthPage } from './pages/AuthPage';
 import { DiscoverPage } from './pages/DiscoverPage';
 import { NotFoundPage } from './pages/NotFoundPage';
+import { VerifyEmailPage } from './pages/VerifyEmailPage';
 import { ProtectedRoute } from './components/ProtectedRoute';
 
 const AdminDashboard = lazy(() => import('./admin/AdminDashboard').then((module) => ({ default: module.AdminDashboard })));
@@ -48,6 +49,7 @@ export function App() {
                     <Route path="/" element={<DiscoverPage />} />
                     <Route path="/login" element={<AuthPage mode="login" />} />
                     <Route path="/register" element={<AuthPage mode="register" />} />
+                    <Route path="/verify-email" element={<VerifyEmailPage />} />
                     <Route
                         path="/account"
                         element={

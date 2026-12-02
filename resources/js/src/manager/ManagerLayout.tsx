@@ -46,7 +46,7 @@ function NavigationContent({ onNavigate }: { onNavigate: () => void }) {
             <Link to="/manager" className="manager-brand" onClick={onNavigate}>
                 <img src={projectLogo} alt="" className="manager-brand-logo" />
                 <span className="brand-name">
-                    Online Cinema
+                    CinemaBookingSystem
                     <span>Manager Operations</span>
                 </span>
             </Link>
@@ -91,7 +91,7 @@ export function ManagerLayout() {
                     <IconButton
                         aria-label="Open navigation"
                         onClick={() => setMobileOpen(true)}
-                        sx={{ display: { md: 'none' }, color: '#fff' }}
+                        sx={{ display: { md: 'none' }, color: 'text.primary' }}
                     >
                         <MenuRoundedIcon />
                     </IconButton>

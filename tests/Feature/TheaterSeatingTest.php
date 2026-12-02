@@ -3,9 +3,11 @@
 namespace Tests\Feature;
 
 use App\Models\Seat;
+use App\Models\Auditorium;
 use App\Models\SeatingLayout;
 use App\Models\Show;
 use App\Models\ShowSeat;
+use App\Models\Theater;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Laravel\Sanctum\Sanctum;
@@ -30,6 +32,136 @@ class TheaterSeatingTest extends TestCase
             'version' => 2,
         ])->assertUnprocessable()
             ->assertJsonValidationErrors('layout_data');
+    }
+
+    public function test_creating_layout_generates_individual_seats_when_auditorium_has_none(): void
+    {
+        $this->seed();
+        Sanctum::actingAs(User::factory()->create(['role' => 'admin']));
+        $auditorium = $this->createEmptyAuditorium();
+
+        $this->postJson('/api/v1/admin/seating-layouts', [
+            'aud_id' => $auditorium->getKey(),
+            'layout_name' => 'Generated seats',
+            'layout_data' => $this->fourSeatLayout(),
+            'version' => 1,
+        ])->assertCreated();
+
+        $this->assertSame(4, $auditorium->seats()->count());
+        $this->assertDatabaseHas('seats', [
+            'aud_id' => $auditorium->getKey(),
+            'row_label' => 'A',
+            'seat_number' => 1,
+            'seat_type' => 'standard',
+            'status' => 'available',
+        ]);
+        $this->assertDatabaseHas('seats', [
+            'aud_id' => $auditorium->getKey(),
+            'row_label' => 'B',
+            'seat_number' => 2,
+            'seat_type' => 'standard',
+            'status' => 'available',
+        ]);
+    }
+
+    public function test_layout_version_is_assigned_automatically_when_omitted(): void
+    {
+        $this->seed();
+        Sanctum::actingAs(User::factory()->create(['role' => 'admin']));
+        $auditorium = $this->createEmptyAuditorium();
+        $auditorium->seatingLayouts()->create([
+            'layout_name' => 'First layout',
+            'layout_data' => $this->fourSeatLayout(),
+            'version' => 1,
+            'status' => 'inactive',
+        ]);
+
+        $this->postJson('/api/v1/admin/seating-layouts', [
+            'aud_id' => $auditorium->getKey(),
+            'layout_name' => 'Second layout',
+            'layout_data' => $this->fourSeatLayout(),
+        ])->assertCreated()
+            ->assertJsonPath('data.version', 2);
+    }
+
+    public function test_auditorium_details_report_active_show_layout_restrictions(): void
+    {
+        $this->seed();
+        Sanctum::actingAs(User::factory()->create(['role' => 'admin']));
+        $auditorium = Auditorium::query()
+            ->whereHas('shows', fn ($query) => $query->where('status', 'scheduled'))
+            ->firstOrFail();
+
+        $this->getJson("/api/v1/admin/auditoriums/{$auditorium->getKey()}")
+            ->assertOk()
+            ->assertJsonPath('data.has_active_shows', true);
+    }
+
+    public function test_creating_layout_fills_missing_seats_and_rejects_conflicting_existing_seats_atomically(): void
+    {
+        $this->seed();
+        Sanctum::actingAs(User::factory()->create(['role' => 'admin']));
+        $auditorium = $this->createEmptyAuditorium();
+        $auditorium->seats()->create([
+            'row_label' => 'A',
+            'seat_number' => 1,
+            'seat_type' => 'standard',
+            'status' => 'available',
+        ]);
+
+        $this->postJson('/api/v1/admin/seating-layouts', [
+            'aud_id' => $auditorium->getKey(),
+            'layout_name' => 'Completed seats',
+            'layout_data' => $this->fourSeatLayout(),
+            'version' => 1,
+        ])->assertCreated();
+
+        $this->assertSame(4, $auditorium->seats()->count());
+
+        $conflictingAuditorium = $this->createEmptyAuditorium();
+        $conflictingAuditorium->seats()->create([
+            'row_label' => 'X',
+            'seat_number' => 1,
+            'seat_type' => 'standard',
+            'status' => 'available',
+        ]);
+
+        $this->postJson('/api/v1/admin/seating-layouts', [
+            'aud_id' => $conflictingAuditorium->getKey(),
+            'layout_name' => 'Conflicting seats',
+            'layout_data' => $this->fourSeatLayout(),
+            'version' => 1,
+        ])->assertUnprocessable()
+            ->assertJsonValidationErrors('layout_data');
+
+        $this->assertSame(1, $conflictingAuditorium->seats()->count());
+        $this->assertDatabaseMissing('seating_layouts', [
+            'aud_id' => $conflictingAuditorium->getKey(),
+            'layout_name' => 'Conflicting seats',
+        ]);
+    }
+
+    public function test_updating_layout_generates_any_missing_individual_seats(): void
+    {
+        $this->seed();
+        Sanctum::actingAs(User::factory()->create(['role' => 'admin']));
+        $auditorium = $this->createEmptyAuditorium();
+        $layout = $auditorium->seatingLayouts()->create([
+            'layout_name' => 'Existing layout',
+            'layout_data' => $this->fourSeatLayout(),
+            'version' => 1,
+            'status' => 'active',
+        ]);
+
+        $this->patchJson("/api/v1/admin/seating-layouts/{$layout->getKey()}", [
+            'layout_name' => 'Updated layout',
+        ])->assertOk();
+
+        $this->assertSame(4, $auditorium->seats()->count());
+        $this->assertDatabaseHas('seating_layouts', [
+            'layout_id' => $layout->getKey(),
+            'layout_name' => 'Updated layout',
+        ]);
     }
 
     public function test_new_show_creates_availability_for_every_configured_seat(): void
@@ -206,5 +338,27 @@ class TheaterSeatingTest extends TestCase
             'show_id' => $newShowId,
             'seat_id' => $oldSeat->getKey(),
         ]);
+    }
+
+    private function createEmptyAuditorium(int $capacity = 4): Auditorium
+    {
+        return Theater::query()->firstOrFail()->auditoriums()->create([
+            'name' => 'Test auditorium '.$capacity.'-'.uniqid(),
+            'capacity' => $capacity,
+            'status' => 'active',
+        ]);
+    }
+
+    /**
+     * @return array{rows: array<int, array{label: string, seats: array<int, int>}>}
+     */
+    private function fourSeatLayout(): array
+    {
+        return [
+            'rows' => [
+                ['label' => 'A', 'seats' => [1, 2]],
+                ['label' => 'B', 'seats' => [1, 2]],
+            ],
+        ];
     }
 }

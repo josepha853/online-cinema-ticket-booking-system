@@ -75,7 +75,7 @@ function NavigationContent({ onNavigate }: { onNavigate: () => void }) {
             <Link to="/admin" className="admin-brand" onClick={onNavigate}>
                 <img src={projectLogo} alt="" className="admin-brand-logo" />
                 <span className="brand-name">
-                    Online Cinema
+                    CinemaBookingSystem
                     <span>Admin Workspace</span>
                 </span>
             </Link>

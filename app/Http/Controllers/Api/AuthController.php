@@ -9,35 +9,137 @@ use App\Http\Requests\Api\RegisterRequest;
 use App\Http\Requests\Api\ResetPasswordRequest;
 use App\Http\Requests\Api\UpdateProfileRequest;
 use App\Http\Requests\Api\UpdatePasswordRequest;
+use App\Models\AuditLog;
 use App\Models\User;
+use App\Services\EmailVerificationService;
 use App\Support\ApiResponse;
 use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Str;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Log;
+use Throwable;
 use Illuminate\Validation\ValidationException;
 use Laravel\Sanctum\PersonalAccessToken;
 
 class AuthController extends Controller
 {
-    public function register(RegisterRequest $request): JsonResponse
+    public function register(RegisterRequest $request, EmailVerificationService $verificationService): JsonResponse
     {
         $data = $request->validated();
         unset($data['password_confirmation']);
         $data['email'] = strtolower($data['email']);
         $data['role'] = User::ROLE_CUSTOMER;
-        $data['status'] = 'active';
+        $data['status'] = 'inactive';
 
         $user = User::create($data);
+
+        try {
+            $verificationService->sendOtp($user);
+        } catch (Throwable $exception) {
+            Cache::forget($this->otpCacheKey($user->email));
+            $user->delete();
+            Log::error('Unable to send email verification OTP.', [
+                'email' => $user->email,
+                'exception' => $exception->getMessage(),
+            ]);
+            return ApiResponse::error('Could not send the verification email. Please try again.', 503);
+        }
+
+        return ApiResponse::success(
+            ['email' => $user->email],
+            'Account created. Check your email for the 6-digit verification code.',
+            201
+        );
+    }
+
+    public function verifyEmail(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'email' => ['required', 'email'],
+            'otp' => ['required', 'digits:6'],
+        ]);
+
+        $email = strtolower(trim($validated['email']));
+        $user = User::where('email', $email)->first();
+
+        if (! $user) {
+            throw ValidationException::withMessages(['email' => ['Account not found.']]);
+        }
+
+        $record = Cache::get($this->otpCacheKey($email));
+        if (! is_array($record)
+            || ! Hash::check($validated['otp'], $record['hash'])
+            || now()->timestamp > $record['expires_at']) {
+            throw ValidationException::withMessages(['otp' => ['The verification code is invalid or expired.']]);
+        }
+
+        if ($user->status === User::STATUS_SUSPENDED) {
+            throw ValidationException::withMessages(['email' => ['This account cannot be activated.']]);
+        }
+
+        Cache::forget($this->otpCacheKey($email));
+        DB::transaction(function () use ($user): void {
+            $user = User::query()->lockForUpdate()->findOrFail($user->getKey());
+            if ($user->email_verified_at && $user->status === User::STATUS_ACTIVE) {
+                return;
+            }
+
+            $user->forceFill([
+                'email_verified_at' => now(),
+                'status' => User::STATUS_ACTIVE,
+            ])->save();
+
+            AuditLog::query()->create([
+                'user_id' => $user->getKey(),
+                'action' => 'user.account_activated',
+                'target_table' => 'users',
+                'target_id' => (string) $user->getKey(),
+                'details' => ['source' => 'email_verification_otp'],
+            ]);
+        });
+        $user->refresh();
+
         $token = $user->createToken('cinema-api')->plainTextToken;
 
         return ApiResponse::success([
             'token' => $token,
             'token_type' => 'Bearer',
             'user' => $user->refresh(),
-        ], 'Account created.', 201);
+        ], 'Email verified. Your account is now active.');
+    }
+
+    public function resendOtp(Request $request, EmailVerificationService $verificationService): JsonResponse
+    {
+        $validated = $request->validate([
+            'email' => ['required', 'email'],
+        ]);
+        $email = strtolower(trim($validated['email']));
+        $user = User::where('email', $email)->first();
+
+        if (! $user) {
+            return ApiResponse::success(['email' => $email], 'If the account exists, a new OTP was sent.', 202);
+        }
+        if ($user->email_verified_at) {
+            return ApiResponse::success(['email' => $email], 'This email is already verified.');
+        }
+
+        try {
+            $verificationService->sendOtp($user);
+        } catch (Throwable $exception) {
+            Cache::forget($this->otpCacheKey($email));
+            Log::error('Unable to resend email verification OTP.', [
+                'email' => $email,
+                'exception' => $exception->getMessage(),
+            ]);
+            return ApiResponse::error('Could not send the verification email. Please try again.', 503);
+        }
+
+        return ApiResponse::success(['email' => $email], 'A new 6-digit OTP was sent.');
     }
 
     public function login(LoginRequest $request): JsonResponse
@@ -45,8 +147,15 @@ class AuthController extends Controller
         $credentials = $request->validated();
         $user = User::where('email', $credentials['email'])->first();
 
-        if (! $user || $user->status !== 'active' || ! Hash::check($credentials['password'], $user->password)) {
+        if (! $user || ! Hash::check($credentials['password'], $user->password)) {
             return ApiResponse::error('Invalid credentials.', 401);
+        }
+
+        if ($user->email_verified_at === null || $user->status !== User::STATUS_ACTIVE) {
+            return ApiResponse::error(
+                'Your account is currently inactive. Please check your email to verify and activate your account.',
+                403
+            );
         }
 
         $token = $user->createToken('cinema-api')->plainTextToken;
@@ -69,16 +178,12 @@ class AuthController extends Controller
             );
         }
 
-        $token = Password::createToken($user);
-
         if (app()->environment('local', 'testing')) {
+            Password::sendResetLink($request->validated());
             return ApiResponse::success(
-                [
-                    'reset_token' => $token,
-                    'email' => $user->email,
-                ],
-                'Password reset token generated. Use this code/token to set your new password.',
-                200
+                null,
+                'If an account exists for that email, password reset instructions will be sent.',
+                202
             );
         }
 
@@ -158,5 +263,10 @@ class AuthController extends Controller
         }
 
         return ApiResponse::success(null, 'Password updated. Other sessions were signed out.');
+    }
+
+    private function otpCacheKey(string $email): string
+    {
+        return 'email-verification-otp:' . strtolower(trim($email));
     }
 }

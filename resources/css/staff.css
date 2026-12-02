@@ -2,8 +2,8 @@
     display: flex;
     min-height: 100vh;
     background:
-        linear-gradient(180deg, rgba(16, 17, 20, 0.92) 0%, rgba(16, 17, 20, 0.97) 100%),
-        url('/cinema_hall_bg.jpg') center top/cover fixed no-repeat;
+        linear-gradient(var(--app-backdrop-overlay, rgba(16, 17, 20, 0.94)), var(--app-backdrop-overlay, rgba(16, 17, 20, 0.94))),
+        url() center / cover fixed no-repeat;
     color: var(--app-text, #f4f2ee);
 }
 

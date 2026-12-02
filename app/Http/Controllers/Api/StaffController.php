@@ -5,9 +5,12 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\StaffRequest;
 use App\Models\User;
+use App\Services\EmailVerificationService;
 use App\Support\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
+use Throwable;
 
 class StaffController extends Controller
 {
@@ -29,17 +32,28 @@ class StaffController extends Controller
         return ApiResponse::success($staff, 'Staff account retrieved.');
     }
 
-    public function store(StaffRequest $request): JsonResponse
+    public function store(StaffRequest $request, EmailVerificationService $verificationService): JsonResponse
     {
         $data = $request->validated();
-        unset($data['password_confirmation']);
         $data['email'] = strtolower($data['email']);
         $data['role'] ??= User::ROLE_STAFF;
-        $data['status'] ??= 'active';
 
-        $staff = User::create($data);
+        try {
+            $staff = $verificationService->createInactiveUser($data);
+        } catch (Throwable $exception) {
+            Log::error('Unable to send a staff account verification OTP.', [
+                'email' => $data['email'],
+                'exception' => $exception->getMessage(),
+            ]);
 
-        return ApiResponse::success($staff->refresh(), 'Staff account created.', 201);
+            return ApiResponse::error('Could not send the verification email. Please try again.', 503);
+        }
+
+        return ApiResponse::success(
+            $staff,
+            'User created as Inactive. A 6-digit verification code has been sent to their email.',
+            201
+        );
     }
 
     public function update(StaffRequest $request, User $staff): JsonResponse

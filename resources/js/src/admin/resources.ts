@@ -1,4 +1,4 @@
-export type AdminFieldType = 'text' | 'email' | 'number' | 'date' | 'time' | 'textarea' | 'json' | 'select' | 'password' | 'file';
+export type AdminFieldType = 'text' | 'email' | 'number' | 'date' | 'time' | 'textarea' | 'json' | 'seat-layout' | 'select' | 'password' | 'file';
 
 export interface AdminField {
     name: string;
@@ -34,17 +34,29 @@ const accountStatus = [
 export const adminResources: AdminResource[] = [
     {
         key: 'users',
-        title: 'Customers',
+        title: 'Users',
         endpoint: 'users',
         primaryKey: 'user_id',
-        columns: ['name', 'email', 'phone', 'status'],
+        columns: ['name', 'email', 'phone', 'role', 'status'],
         fields: [
             { name: 'name', label: 'Full name', required: true },
             { name: 'email', label: 'Email', type: 'email', required: true },
             { name: 'phone', label: 'Phone', nullable: true },
-            { name: 'password', label: 'Password', type: 'password', helperText: 'At least 12 characters. Leave blank when editing to keep the current password.' },
+            {
+                name: 'role',
+                label: 'Role',
+                type: 'select',
+                required: true,
+                defaultValue: 'customer',
+                options: [
+                    { value: 'customer', label: 'Customer' },
+                    { value: 'staff', label: 'Staff' },
+                    { value: 'cinema_manager', label: 'Cinema manager' },
+                ],
+            },
+            { name: 'password', label: 'Password', type: 'password', helperText: 'At least 8 characters, including uppercase, a number, and a symbol. Leave blank when editing to keep the current password.' },
             { name: 'password_confirmation', label: 'Confirm password', type: 'password' },
-            { name: 'status', label: 'Status', type: 'select', defaultValue: 'active', options: accountStatus },
+            { name: 'status', label: 'Status', type: 'select', defaultValue: 'inactive', options: accountStatus },
         ],
     },
     {
@@ -57,7 +69,7 @@ export const adminResources: AdminResource[] = [
             { name: 'name', label: 'Full name', required: true },
             { name: 'email', label: 'Email', type: 'email', required: true },
             { name: 'phone', label: 'Phone', nullable: true },
-            { name: 'password', label: 'Password', type: 'password', helperText: 'At least 12 characters. Leave blank when editing to keep the current password.' },
+            { name: 'password', label: 'Password', type: 'password', helperText: 'At least 8 characters, including uppercase, a number, and a symbol. Leave blank when editing to keep the current password.' },
             { name: 'password_confirmation', label: 'Confirm password', type: 'password' },
             {
                 name: 'role',
@@ -69,7 +81,7 @@ export const adminResources: AdminResource[] = [
                     { value: 'cinema_manager', label: 'Cinema manager' },
                 ],
             },
-            { name: 'status', label: 'Status', type: 'select', defaultValue: 'active', options: accountStatus },
+            { name: 'status', label: 'Status', type: 'select', defaultValue: 'inactive', options: accountStatus },
         ],
     },
     {
@@ -108,14 +120,13 @@ export const adminResources: AdminResource[] = [
         fields: [
             { name: 'aud_id', label: 'Auditorium ID', type: 'number', required: true },
             { name: 'layout_name', label: 'Layout name', required: true },
-            { name: 'version', label: 'Version', type: 'number', required: true },
             {
                 name: 'layout_data',
-                label: 'Seat layout JSON',
-                type: 'json',
+                label: 'Visual seat grid',
+                type: 'seat-layout',
                 required: true,
                 defaultValue: '{\n  "rows": [\n    { "label": "A", "seats": [1, 2, 3, 4] }\n  ]\n}',
-                helperText: 'Rows and seat numbers must match the auditorium capacity and existing seats.',
+                helperText: 'Version numbers are assigned automatically. The generated seats must match the auditorium capacity.',
             },
             { name: 'status', label: 'Status', type: 'select', defaultValue: 'active', options: activeStatus },
         ],
@@ -159,7 +170,7 @@ export const adminResources: AdminResource[] = [
             { name: 'language', label: 'Language', required: true },
             { name: 'duration', label: 'Duration (minutes)', type: 'number', required: true },
             { name: 'rating', label: 'Rating', nullable: true },
-            { name: 'poster', label: 'Poster image', type: 'file', helperText: 'JPEG, PNG, or WebP, maximum 2 MB.' },
+            { name: 'poster', label: 'Poster image', type: 'file', helperText: 'JPEG or PNG, maximum 2 MB.' },
             { name: 'trailer_url', label: 'Trailer URL', type: 'text', nullable: true },
             { name: 'status', label: 'Status', type: 'select', defaultValue: 'active', options: activeStatus },
         ],

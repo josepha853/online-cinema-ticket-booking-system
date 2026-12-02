@@ -17,6 +17,12 @@ export interface ManagerDashboardData {
         genre: string;
         tickets_sold?: number;
     }>;
+    charts: {
+        daily_ticket_sales: { date: string; tickets_sold: number }[];
+        revenue_by_theater: { theater_name: string; revenue: number }[];
+        occupancy_by_show: { show: string; occupancy_rate: number }[];
+        top_movies: { movie_title: string; tickets_sold: number }[];
+    };
     upcoming_shows: Array<{
         show_id: number;
         show_date: string;

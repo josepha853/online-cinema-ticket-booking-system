@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Api;
 
 use App\Models\User;
+use App\Support\PasswordPolicy;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -40,9 +41,24 @@ class UserRequest extends FormRequest
                     ->ignore($user instanceof User ? $user->getKey() : null, 'user_id'),
             ],
             'password' => $creating
-                ? ['required', 'string', 'min:12', 'confirmed']
-                : ['sometimes', 'string', 'min:12', 'confirmed'],
+                ? ['required', 'string', 'confirmed', PasswordPolicy::rule()]
+                : ['sometimes', 'string', 'confirmed', PasswordPolicy::rule()],
             'phone' => ['sometimes', 'nullable', 'string', 'max:32'],
+            'role' => [
+                'sometimes',
+                Rule::in($creating
+                    ? [
+                        User::ROLE_CUSTOMER,
+                        User::ROLE_STAFF,
+                        User::ROLE_CINEMA_MANAGER,
+                        User::ROLE_ADMIN,
+                    ]
+                    : [
+                        User::ROLE_CUSTOMER,
+                        User::ROLE_STAFF,
+                        User::ROLE_CINEMA_MANAGER,
+                    ]),
+            ],
             'status' => ['sometimes', 'string', 'in:active,inactive,suspended'],
         ];
     }

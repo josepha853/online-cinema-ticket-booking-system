@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\Model;
 
 class Auditorium extends Model
@@ -36,6 +37,13 @@ class Auditorium extends Model
     public function seatingLayouts(): HasMany
     {
         return $this->hasMany(SeatingLayout::class, 'aud_id', 'aud_id');
+    }
+
+    public function activeLayout(): HasOne
+    {
+        return $this->hasOne(SeatingLayout::class, 'aud_id', 'aud_id')
+            ->where('status', 'active')
+            ->orderByDesc('version');
     }
 
     public function seats(): HasMany

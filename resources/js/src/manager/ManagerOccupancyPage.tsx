@@ -98,7 +98,7 @@ export function ManagerOccupancyPage() {
 
                                         return (
                                             <TableRow key={show.show_id} hover>
-                                                <TableCell sx={{ color: '#fff', fontWeight: 700 }}>
+                                                <TableCell sx={{ color: 'text.primary', fontWeight: 700 }}>
                                                     {show.movie?.title}
                                                     <Typography variant="caption" display="block" sx={{ color: '#94a3b8' }}>
                                                         {formatShowDate(show.show_date)} at {formatShowTime(show.start_time)}
@@ -128,7 +128,7 @@ export function ManagerOccupancyPage() {
                                                                 },
                                                             }}
                                                         />
-                                                        <Typography variant="body2" sx={{ fontWeight: 800, color: '#fff', minWidth: 36 }}>
+                                                        <Typography variant="body2" sx={{ fontWeight: 800, color: 'text.primary', minWidth: 36 }}>
                                                             {rate}%
                                                         </Typography>
                                                     </Box>

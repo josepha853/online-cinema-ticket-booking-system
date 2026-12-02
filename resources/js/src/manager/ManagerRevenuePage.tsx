@@ -96,7 +96,7 @@ export function ManagerRevenuePage() {
                                             <TableCell sx={{ color: '#e2e8f0' }}>
                                                 {new Date(pmt.paid_at || pmt.created_at).toLocaleString()}
                                             </TableCell>
-                                            <TableCell sx={{ color: '#fff', fontWeight: 700, fontFamily: 'monospace' }}>
+                                            <TableCell sx={{ color: 'text.primary', fontWeight: 700, fontFamily: 'monospace' }}>
                                                 {pmt.payment_reference || `#${pmt.payment_id}`}
                                             </TableCell>
                                             <TableCell sx={{ color: '#cbd5e1' }}>

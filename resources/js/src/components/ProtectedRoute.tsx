@@ -8,6 +8,13 @@ interface ProtectedRouteProps {
     allowedRoles?: AuthUser['role'][];
 }
 
+const roleHome: Record<AuthUser['role'], string> = {
+    customer: '/account',
+    staff: '/staff',
+    cinema_manager: '/manager',
+    admin: '/admin',
+};
+
 export function ProtectedRoute({ children, allowedRoles }: ProtectedRouteProps) {
     const { user, loading, authError, retrySessionCheck } = useAuth();
     const location = useLocation();
@@ -38,7 +45,7 @@ export function ProtectedRoute({ children, allowedRoles }: ProtectedRouteProps) 
     }
 
     if (allowedRoles && !allowedRoles.includes(user.role)) {
-        return <Navigate to="/account" replace />;
+        return <Navigate to={roleHome[user.role]} replace />;
     }
 
     return <>{children}</>;

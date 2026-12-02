@@ -35,6 +35,110 @@ class BookingService
 
     /**
      * @param  array<int, array{seat_id: int|string, ticket_type_id: int|string}>  $items
+     * @return array{subtotal: string, promotion_discount: string, booking_fee: string, total: string, currency: string}
+     */
+    public function quote(
+        User $actor,
+        Show $show,
+        array $items,
+        ?string $promotionCode = null,
+        int $loyaltyPoints = 0,
+    ): array {
+        return DB::transaction(function () use ($actor, $show, $items, $promotionCode, $loyaltyPoints): array {
+            $user = User::query()->whereKey($actor->getKey())->lockForUpdate()->firstOrFail();
+            if ($user->status !== 'active' || $user->role !== User::ROLE_CUSTOMER) {
+                throw new BookingConflictException('This account cannot create bookings.');
+            }
+
+            $lockedShow = Show::query()->whereKey($show->getKey())->lockForUpdate()->firstOrFail();
+            if (! $lockedShow->isBookable()) {
+                throw new BookingConflictException('This show is not accepting bookings.');
+            }
+
+            $items = collect($items)
+                ->map(fn (array $item): array => [
+                    'seat_id' => (int) $item['seat_id'],
+                    'ticket_type_id' => (int) $item['ticket_type_id'],
+                ])
+                ->values();
+            $seatIds = $items->pluck('seat_id');
+            if ($seatIds->isEmpty() || $seatIds->unique()->count() !== $seatIds->count()) {
+                throw new BookingConflictException('Select one or more distinct seats to receive a checkout quote.');
+            }
+
+            $typeIds = $items->pluck('ticket_type_id')->unique()->sort()->values();
+            $types = TicketType::query()
+                ->whereIn('type_id', $typeIds)
+                ->orderBy('type_id')
+                ->lockForUpdate()
+                ->get()
+                ->keyBy('type_id');
+            if ($types->count() !== $typeIds->count()) {
+                throw new BookingConflictException('One or more ticket types are unavailable.');
+            }
+            foreach ($types as $type) {
+                if ((string) $type->show_id !== (string) $lockedShow->getKey()) {
+                    throw new BookingConflictException('A ticket type does not belong to this show.');
+                }
+            }
+            foreach ($items->countBy('ticket_type_id') as $typeId => $quantity) {
+                if ($types->get($typeId)->quantity_remaining < $quantity) {
+                    throw new BookingConflictException('There are not enough tickets remaining in one or more categories.');
+                }
+            }
+
+            $showSeats = ShowSeat::query()
+                ->where('show_id', $lockedShow->getKey())
+                ->whereIn('seat_id', $seatIds)
+                ->orderBy('seat_id')
+                ->lockForUpdate()
+                ->with('seat')
+                ->get()
+                ->keyBy('seat_id');
+            if ($showSeats->count() !== $seatIds->count()) {
+                throw new BookingConflictException('One or more seats are not available for this show.');
+            }
+            foreach ($showSeats as $showSeat) {
+                if (
+                    $showSeat->status !== 'held'
+                    || (string) $showSeat->held_by !== (string) $user->getKey()
+                    || ! $showSeat->hold_expires_at
+                    || ! $showSeat->hold_expires_at->isFuture()
+                    || ! $showSeat->seat
+                    || ! in_array($showSeat->seat->status, ['active', 'available'], true)
+                ) {
+                    throw new BookingConflictException('One or more seat holds are no longer valid.');
+                }
+            }
+
+            if ($loyaltyPoints > 0) {
+                $loyaltyAccount = LoyaltyAccount::query()
+                    ->where('user_id', $user->getKey())
+                    ->lockForUpdate()
+                    ->first();
+                if (! $loyaltyAccount || $loyaltyAccount->points_balance < $loyaltyPoints) {
+                    throw new BookingConflictException('The loyalty points balance is insufficient.');
+                }
+            }
+
+            $promotion = $this->lockAndValidatePromotion($promotionCode, $user);
+            $subtotal = $items->sum(
+                fn (array $item): int => $this->pricing->toMinorUnits($types->get($item['ticket_type_id'])->price),
+            );
+            $breakdown = $this->pricing->calculate($subtotal, $promotion, $loyaltyPoints);
+
+            return [
+                'subtotal' => $this->pricing->fromMinorUnits($breakdown['subtotal']),
+                'promotion_discount' => $this->pricing->fromMinorUnits($breakdown['promotion_discount']),
+                'booking_fee' => $this->pricing->fromMinorUnits($breakdown['booking_fee']),
+                'total' => $this->pricing->fromMinorUnits($breakdown['total']),
+                'currency' => $this->pricing->currency(),
+            ];
+        }, 3);
+    }
+
+    /**
+     * @param  array<int, array{seat_id: int|string, ticket_type_id: int|string}>  $items
      * @return array{booking: Booking, created: bool}
      */
     public function createPending(

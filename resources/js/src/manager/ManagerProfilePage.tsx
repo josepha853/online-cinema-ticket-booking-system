@@ -76,7 +76,7 @@ export function ManagerProfilePage() {
                             <PersonRoundedIcon sx={{ fontSize: 32 }} />
                         </Box>
                         <Box>
-                            <Typography variant="h6" sx={{ fontWeight: 800, color: '#fff' }}>
+                            <Typography variant="h6" sx={{ fontWeight: 800, color: 'text.primary' }}>
                                 {user?.name}
                             </Typography>
                             <Typography variant="body2" sx={{ color: '#94a3b8' }}>
@@ -134,7 +134,7 @@ export function ManagerProfilePage() {
                 <Paper className="manager-glass-card" elevation={0}>
                     <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mb: 3 }}>
                         <SecurityRoundedIcon sx={{ color: '#38bdf8' }} />
-                        <Typography variant="h6" sx={{ fontWeight: 800, color: '#fff' }}>
+                        <Typography variant="h6" sx={{ fontWeight: 800, color: 'text.primary' }}>
                             Update Password
                         </Typography>
                     </Box>

@@ -3,19 +3,29 @@ import {
     Alert,
     Box,
     Button,
+    Chip,
     CircularProgress,
     Container,
     InputAdornment,
+    MenuItem,
     Pagination,
+    Paper,
+    Stack,
     TextField,
     Typography,
 } from '@mui/material';
 import SearchRoundedIcon from '@mui/icons-material/SearchRounded';
 import LocationOnOutlinedIcon from '@mui/icons-material/LocationOnOutlined';
 import EventOutlinedIcon from '@mui/icons-material/EventOutlined';
+import TheatersRoundedIcon from '@mui/icons-material/TheatersRounded';
+import LocalOfferRoundedIcon from '@mui/icons-material/LocalOfferRounded';
+import PlaceRoundedIcon from '@mui/icons-material/PlaceRounded';
+import ContentCopyRoundedIcon from '@mui/icons-material/ContentCopyRounded';
+import CheckRoundedIcon from '@mui/icons-material/CheckRounded';
+import { CINEMA_THEATERS, CINEMA_PROMOTIONS } from '../components/Navbar';
 import { MovieCard } from '../components/MovieCard';
 import { getApiErrorMessage } from '../services/api';
-import { getMovies, Movie, MovieFilters } from '../services/catalog';
+import { CatalogFilters, getCatalogFilters, getMovies, Movie, MovieFilters } from '../services/catalog';
 import { useAuth } from '../hooks/useAuth';
 import { addFavorite, getCustomerFavorites, removeFavorite } from '../services/customer';
 import cinemaPhotoOne from '../assets/photo1.png';
@@ -29,6 +39,16 @@ const initialFilters: MovieFilters = {
     genre: '',
     language: '',
     date: '',
+    theater_id: '',
+    time: '',
+};
+
+const emptyCatalogFilters: CatalogFilters = {
+    cities: [],
+    theaters: [],
+    genres: [],
+    languages: [],
+    showtimes: [],
 };
 
 export function DiscoverPage({ embedded = false }: { embedded?: boolean }) {
@@ -41,6 +61,20 @@ export function DiscoverPage({ embedded = false }: { embedded?: boolean }) {
     const [totalMovies, setTotalMovies] = useState(0);
     const [page, setPage] = useState(1);
     const [favoriteMovieIds, setFavoriteMovieIds] = useState<Set<number>>(() => new Set());
+    const [catalogFilters, setCatalogFilters] = useState(emptyCatalogFilters);
+    const [copiedPromo, setCopiedPromo] = useState<string | null>(null);
+
+    useEffect(() => {
+        if (window.location.hash) {
+            const id = window.location.hash.substring(1);
+            const el = document.getElementById(id);
+            if (el) {
+                setTimeout(() => {
+                    el.scrollIntoView({ behavior: 'smooth' });
+                }, 150);
+            }
+        }
+    }, []);
 
     const loadMovies = useCallback(async (activeFilters: MovieFilters, currentPage: number) => {
         setLoading(true);
@@ -64,6 +98,12 @@ export function DiscoverPage({ embedded = false }: { embedded?: boolean }) {
     useEffect(() => {
         void loadMovies(initialFilters, 1);
     }, [loadMovies]);
+
+    useEffect(() => {
+        getCatalogFilters()
+            .then(setCatalogFilters)
+            .catch((requestError: unknown) => setError(getApiErrorMessage(requestError)));
+    }, []);
 
     useEffect(() => {
         let active = true;
@@ -99,7 +139,17 @@ export function DiscoverPage({ embedded = false }: { embedded?: boolean }) {
     }
 
     function updateFilter(field: keyof MovieFilters, value: string) {
-        setFilters((current) => ({ ...current, [field]: value }));
+        setFilters((current) => ({
+            ...current,
+            [field]: value,
+            ...(field === 'city' ? { theater_id: '' } : {}),
+        }));
+    }
+
+    function resetFilters() {
+        setFilters(initialFilters);
+        setPage(1);
+        void loadMovies(initialFilters, 1);
     }
 
     async function toggleFavorite(movieId: number) {
@@ -156,7 +206,13 @@ export function DiscoverPage({ embedded = false }: { embedded?: boolean }) {
                         <span className="hero-spark spark-one">✦</span>
                         <span className="hero-spark spark-two">✦</span>
                     </Box>
-                    <MovieSearchForm filters={filters} onFilterChange={updateFilter} onSearch={handleSearch} />
+                    <MovieSearchForm
+                        filters={filters}
+                        options={catalogFilters}
+                        onFilterChange={updateFilter}
+                        onSearch={handleSearch}
+                        onReset={resetFilters}
+                    />
                 </Container>
             </Box>
             )}
@@ -167,7 +223,13 @@ export function DiscoverPage({ embedded = false }: { embedded?: boolean }) {
                     <Typography component="h2" className="customer-browse-search-title">
                         Find movies by title, genre, city or date
                     </Typography>
-                    <MovieSearchForm filters={filters} onFilterChange={updateFilter} onSearch={handleSearch} />
+                    <MovieSearchForm
+                        filters={filters}
+                        options={catalogFilters}
+                        onFilterChange={updateFilter}
+                        onSearch={handleSearch}
+                        onReset={resetFilters}
+                    />
                 </Container>
             )}
 
@@ -205,16 +267,7 @@ export function DiscoverPage({ embedded = false }: { embedded?: boolean }) {
                         <Typography color="text.secondary">
                             Try another city, date, or search term. New showtimes are added regularly.
                         </Typography>
-                        <Button
-                            variant="outlined"
-                            onClick={() => {
-                                setFilters(initialFilters);
-                                setPage(1);
-                                void loadMovies(initialFilters, 1);
-                            }}
-                        >
-                            Clear filters
-                        </Button>
+                        <Button variant="outlined" onClick={resetFilters}>Reset Filters</Button>
                     </Box>
                 ) : null}
                 {!loading && totalPages > 1 && (
@@ -268,24 +321,204 @@ export function DiscoverPage({ embedded = false }: { embedded?: boolean }) {
                     </Box>
                 </Container>
             </Box>}
+
+            {!embedded && (
+                <Box component="section" className="theaters-section" id="theaters" sx={{ py: 8, bgcolor: 'background.paper', borderTop: '1px solid', borderColor: 'divider' }}>
+                    <Container maxWidth="xl">
+                        <Box sx={{ mb: 4, display: 'flex', flexDirection: 'column', gap: 1 }}>
+                            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, color: 'primary.main' }}>
+                                <TheatersRoundedIcon />
+                                <Typography className="eyebrow" sx={{ mb: 0 }}>OUR CINEMA LOCATIONS</Typography>
+                            </Box>
+                            <Typography component="h2" className="section-title">
+                                Modern Theaters Across Rwanda
+                            </Typography>
+                            <Typography color="text.secondary" sx={{ maxWidth: 680, fontSize: '15px' }}>
+                                State-of-the-art auditoriums with Dolby Atmos surround sound, 4K laser projection, and luxury recliner seating.
+                            </Typography>
+                        </Box>
+
+                        <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' }, gap: 3 }}>
+                            {CINEMA_THEATERS.map((theater) => (
+                                <Paper
+                                    key={theater.name}
+                                    elevation={0}
+                                    sx={{
+                                        p: 3,
+                                        borderRadius: '16px',
+                                        border: '1px solid',
+                                        borderColor: 'divider',
+                                        bgcolor: 'background.default',
+                                        display: 'flex',
+                                        flexDirection: 'column',
+                                        justifyContent: 'space-between',
+                                        transition: 'transform 0.2s ease, box-shadow 0.2s ease',
+                                        '&:hover': {
+                                            transform: 'translateY(-3px)',
+                                            boxShadow: '0 8px 24px rgba(0,0,0,0.15)',
+                                        },
+                                    }}
+                                >
+                                    <Box sx={{ mb: 2 }}>
+                                        <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 1.5 }}>
+                                            <Typography variant="h6" sx={{ fontWeight: 800 }}>
+                                                {theater.name}
+                                            </Typography>
+                                            <Chip
+                                                icon={<PlaceRoundedIcon sx={{ fontSize: '14px !important' }} />}
+                                                label={theater.city}
+                                                size="small"
+                                                color="primary"
+                                                variant="outlined"
+                                                sx={{ fontWeight: 700 }}
+                                            />
+                                        </Box>
+                                        <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
+                                            📍 {theater.address}
+                                        </Typography>
+                                        <Typography variant="body2" sx={{ fontWeight: 600, mb: 1.5 }}>
+                                            🎬 {theater.screens}
+                                        </Typography>
+                                        <Stack direction="row" spacing={0.75} flexWrap="wrap" useFlexGap>
+                                            {theater.features.map((feature) => (
+                                                <Chip
+                                                    key={feature}
+                                                    label={feature}
+                                                    size="small"
+                                                    sx={{ fontSize: '11px', fontWeight: 600 }}
+                                                />
+                                            ))}
+                                        </Stack>
+                                    </Box>
+                                    <Button
+                                        variant="contained"
+                                        color="primary"
+                                        size="medium"
+                                        onClick={() => {
+                                            updateFilter('city', theater.city);
+                                            const moviesEl = document.getElementById('movies');
+                                            if (moviesEl) moviesEl.scrollIntoView({ behavior: 'smooth' });
+                                        }}
+                                        sx={{ fontWeight: 700, mt: 1 }}
+                                    >
+                                        View Movies in {theater.city}
+                                    </Button>
+                                </Paper>
+                            ))}
+                        </Box>
+                    </Container>
+                </Box>
+            )}
+
+            {!embedded && (
+                <Box component="section" className="promotions-section" id="promotions" sx={{ py: 8, bgcolor: 'background.default', borderTop: '1px solid', borderColor: 'divider' }}>
+                    <Container maxWidth="xl">
+                        <Box sx={{ mb: 4, display: 'flex', flexDirection: 'column', gap: 1 }}>
+                            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, color: 'primary.main' }}>
+                                <LocalOfferRoundedIcon />
+                                <Typography className="eyebrow" sx={{ mb: 0 }}>SPECIAL OFFERS &amp; DEALS</Typography>
+                            </Box>
+                            <Typography component="h2" className="section-title">
+                                Cinema Promotions &amp; Discounts
+                            </Typography>
+                            <Typography color="text.secondary" sx={{ maxWidth: 680, fontSize: '15px' }}>
+                                Take advantage of our active coupon codes to enjoy significant discounts on your movie tickets!
+                            </Typography>
+                        </Box>
+
+                        <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr', lg: '1fr 1fr 1fr 1fr' }, gap: 2.5 }}>
+                            {CINEMA_PROMOTIONS.map((promo) => (
+                                <Paper
+                                    key={promo.code}
+                                    elevation={0}
+                                    sx={{
+                                        p: 2.5,
+                                        borderRadius: '16px',
+                                        border: '1px solid',
+                                        borderColor: 'divider',
+                                        bgcolor: 'background.paper',
+                                        display: 'flex',
+                                        flexDirection: 'column',
+                                        justifyContent: 'space-between',
+                                    }}
+                                >
+                                    <Box sx={{ mb: 2 }}>
+                                        <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 1 }}>
+                                            <Chip
+                                                label={promo.badge}
+                                                size="small"
+                                                color="primary"
+                                                sx={{ fontWeight: 800, fontSize: '10.5px' }}
+                                            />
+                                            <Typography variant="h6" sx={{ fontWeight: 900, color: promo.color }}>
+                                                {promo.discount}
+                                            </Typography>
+                                        </Box>
+                                        <Typography variant="subtitle1" sx={{ fontWeight: 800, mb: 0.5 }}>
+                                            {promo.title}
+                                        </Typography>
+                                        <Typography variant="body2" color="text.secondary" sx={{ fontSize: '13px' }}>
+                                            {promo.description}
+                                        </Typography>
+                                    </Box>
+
+                                    <Box sx={{ pt: 1.5, borderTop: '1px dashed', borderColor: 'divider' }}>
+                                        <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 1 }}>
+                                            {promo.validUntil}
+                                        </Typography>
+                                        <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', p: '6px 10px', bgcolor: 'action.hover', borderRadius: '10px' }}>
+                                            <Typography variant="body2" sx={{ fontWeight: 800, fontFamily: 'monospace', color: 'primary.main', letterSpacing: 1 }}>
+                                                {promo.code}
+                                            </Typography>
+                                            <Button
+                                                size="small"
+                                                variant={copiedPromo === promo.code ? 'contained' : 'outlined'}
+                                                color={copiedPromo === promo.code ? 'success' : 'primary'}
+                                                startIcon={copiedPromo === promo.code ? <CheckRoundedIcon /> : <ContentCopyRoundedIcon sx={{ fontSize: 14 }} />}
+                                                onClick={() => {
+                                                    if (navigator.clipboard) {
+                                                        navigator.clipboard.writeText(promo.code).catch(() => {});
+                                                    }
+                                                    setCopiedPromo(promo.code);
+                                                    setTimeout(() => setCopiedPromo(null), 2500);
+                                                }}
+                                                sx={{ fontSize: '11px', py: 0.2, px: 1 }}
+                                            >
+                                                {copiedPromo === promo.code ? 'Copied' : 'Copy'}
+                                            </Button>
+                                        </Box>
+                                    </Box>
+                                </Paper>
+                            ))}
+                        </Box>
+                    </Container>
+                </Box>
+            )}
         </main>
     );
 }
 
 function MovieSearchForm({
     filters,
+    options,
     onFilterChange,
     onSearch,
+    onReset,
 }: {
     filters: MovieFilters;
+    options: CatalogFilters;
     onFilterChange: (field: keyof MovieFilters, value: string) => void;
     onSearch: (event: FormEvent<HTMLFormElement>) => void;
+    onReset: () => void;
 }) {
+    const availableTheaters = options.theaters.filter((theater) => !filters.city || theater.city === filters.city);
+
     return (
         <Box component="form" className="search-panel" onSubmit={onSearch}>
             <TextField
                 label="Search movies"
-                placeholder="Title, genre or cast"
+                placeholder="Movie title"
+                className="search-query"
                 value={filters.q}
                 onChange={(event) => onFilterChange('q', event.target.value)}
                 InputProps={{
@@ -294,25 +527,51 @@ function MovieSearchForm({
             />
             <TextField
                 label="City"
-                placeholder="Any city"
+                select
                 value={filters.city}
+                InputLabelProps={{ shrink: true }}
                 onChange={(event) => onFilterChange('city', event.target.value)}
                 InputProps={{
                     startAdornment: <InputAdornment position="start"><LocationOnOutlinedIcon /></InputAdornment>,
                 }}
-            />
+            >
+                <MenuItem value="">Any city</MenuItem>
+                {options.cities.map((city) => <MenuItem key={city} value={city}>{city}</MenuItem>)}
+            </TextField>
+            <TextField
+                label="Theater"
+                select
+                value={filters.theater_id}
+                InputLabelProps={{ shrink: true }}
+                onChange={(event) => onFilterChange('theater_id', event.target.value)}
+            >
+                <MenuItem value="">Any theater</MenuItem>
+                {availableTheaters.map((theater) => (
+                    <MenuItem key={theater.theater_id} value={String(theater.theater_id)}>
+                        {theater.name}
+                    </MenuItem>
+                ))}
+            </TextField>
             <TextField
                 label="Genre"
-                placeholder="Any genre"
+                select
                 value={filters.genre}
+                InputLabelProps={{ shrink: true }}
                 onChange={(event) => onFilterChange('genre', event.target.value)}
-            />
+            >
+                <MenuItem value="">Any genre</MenuItem>
+                {options.genres.map((genre) => <MenuItem key={genre} value={genre}>{genre}</MenuItem>)}
+            </TextField>
             <TextField
                 label="Language"
-                placeholder="Any language"
+                select
                 value={filters.language}
+                InputLabelProps={{ shrink: true }}
                 onChange={(event) => onFilterChange('language', event.target.value)}
-            />
+            >
+                <MenuItem value="">Any language</MenuItem>
+                {options.languages.map((language) => <MenuItem key={language} value={language}>{language}</MenuItem>)}
+            </TextField>
             <TextField
                 label="Show date"
                 type="date"
@@ -324,8 +583,23 @@ function MovieSearchForm({
                     startAdornment: <InputAdornment position="start"><EventOutlinedIcon /></InputAdornment>,
                 }}
             />
+            <TextField
+                label="Showtime"
+                select
+                value={filters.time}
+                InputLabelProps={{ shrink: true }}
+                onChange={(event) => onFilterChange('time', event.target.value)}
+            >
+                <MenuItem value="">Any time</MenuItem>
+                {options.showtimes.map((time) => (
+                    <MenuItem key={time} value={time}>{new Date(`2000-01-01T${time}`).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</MenuItem>
+                ))}
+            </TextField>
             <Button type="submit" variant="contained" className="search-button" startIcon={<SearchRoundedIcon />}>
-                Find a movie
+                Search
+            </Button>
+            <Button type="button" variant="outlined" className="reset-button" onClick={onReset}>
+                Reset Filters
             </Button>
         </Box>
     );

@@ -4,11 +4,13 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Requests\Api\SeatingLayoutRequest;
 use App\Models\Auditorium;
+use App\Models\Seat;
 use App\Models\SeatingLayout;
 use App\Support\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class SeatingLayoutController extends CatalogController
 {
@@ -39,6 +41,8 @@ class SeatingLayoutController extends CatalogController
                 return null;
             }
 
+            $data['version'] ??= (int) $auditorium->seatingLayouts()->max('version') + 1;
+
             if (($data['status'] ?? 'active') === 'active') {
                 if ($auditorium->hasActiveShows()) {
                     return null;
@@ -48,6 +52,8 @@ class SeatingLayoutController extends CatalogController
                     ->where('status', 'active')
                     ->update(['status' => 'inactive']);
             }
+
+            $this->syncAndValidateSeats($auditorium, $data['layout_data']);
 
             return SeatingLayout::create($data);
         });
@@ -74,6 +80,9 @@ class SeatingLayoutController extends CatalogController
             if ($this->hasActiveShowsOrBookings($auditorium)) {
                 return false;
             }
+
+            $layoutData = $data['layout_data'] ?? $seatingLayout->layout_data;
+            $this->syncAndValidateSeats($auditorium, $layoutData);
 
             if (($data['status'] ?? $seatingLayout->status) === 'active') {
                 $auditorium->seatingLayouts()
@@ -121,5 +130,60 @@ class SeatingLayoutController extends CatalogController
     {
         return $auditorium->hasActiveShows()
             || $auditorium->shows()->whereHas('bookings')->exists();
+    }
+
+    /**
+     * Create seats missing from a layout, then reject any remaining operational-seat mismatch.
+     *
+     * @param array{rows: array<int, array{label: string, seats: array<int, int>}>} $layoutData
+     */
+    private function syncAndValidateSeats(Auditorium $auditorium, array $layoutData): void
+    {
+        $rows = $layoutData['rows'] ?? [];
+        $seatCount = collect($rows)->sum(fn (array $row): int => count($row['seats'] ?? []));
+
+        if ($seatCount !== $auditorium->capacity) {
+            throw ValidationException::withMessages([
+                'layout_data' => ['The seating layout must contain exactly the auditorium capacity in seats.'],
+            ]);
+        }
+
+        $expectedPositions = [];
+        foreach ($rows as $row) {
+            foreach ($row['seats'] as $seatNumber) {
+                $seat = Seat::firstOrCreate(
+                    [
+                        'aud_id' => $auditorium->getKey(),
+                        'row_label' => $row['label'],
+                        'seat_number' => $seatNumber,
+                    ],
+                    [
+                        'seat_type' => 'standard',
+                        'status' => 'available',
+                    ]
+                );
+
+                if ($seat->status === 'inactive') {
+                    $seat->update(['status' => 'available']);
+                }
+
+                $expectedPositions[$row['label'].':'.$seatNumber] = true;
+            }
+        }
+
+        $existingSeats = $auditorium->operationalSeats()->get(['row_label', 'seat_number']);
+        if ($existingSeats->count() !== count($expectedPositions)) {
+            throw ValidationException::withMessages([
+                'layout_data' => ['The seating layout must match the auditorium individual seat records.'],
+            ]);
+        }
+
+        foreach ($existingSeats as $seat) {
+            if (! isset($expectedPositions[$seat->row_label.':'.$seat->seat_number])) {
+                throw ValidationException::withMessages([
+                    'layout_data' => ['The seating layout must match the auditorium individual seat records.'],
+                ]);
+            }
+        }
     }
 }

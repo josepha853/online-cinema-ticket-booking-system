@@ -9,6 +9,8 @@ use App\Models\Movie;
 use App\Models\Notification as CustomerNotification;
 use App\Models\Show;
 use App\Models\User;
+use App\Models\Wallet;
+use App\Models\WalletTransaction;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
@@ -16,6 +18,53 @@ use Tests\TestCase;
 class CustomerDashboardApiTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_customers_can_top_up_wallet_idempotently_and_only_in_simulation_environments(): void
+    {
+        $customer = User::factory()->create(['role' => User::ROLE_CUSTOMER]);
+        Sanctum::actingAs($customer);
+
+        $this->withHeader('Idempotency-Key', 'wallet-topup-001')
+            ->postJson('/api/v1/wallet/top-ups', ['amount' => '1250.50'])
+            ->assertCreated()
+            ->assertJsonPath('data.balance', '1250.50')
+            ->assertJsonPath('data.currency', 'RWF')
+            ->assertJsonPath('data.simulated', true);
+
+        $this->withHeader('Idempotency-Key', 'wallet-topup-001')
+            ->postJson('/api/v1/wallet/top-ups', ['amount' => '1250.50'])
+            ->assertOk()
+            ->assertJsonPath('data.balance', '1250.50');
+
+        $this->withHeader('Idempotency-Key', 'wallet-topup-001')
+            ->postJson('/api/v1/wallet/top-ups', ['amount' => '1251'])
+            ->assertConflict();
+
+        $this->assertEquals(1250.5, (float) Wallet::query()->where('user_id', $customer->getKey())->value('balance'));
+        $this->assertSame(1, WalletTransaction::query()->where('transaction_type', 'top_up')->count());
+        $this->assertDatabaseHas('audit_logs', [
+            'user_id' => $customer->getKey(),
+            'action' => 'wallet.top_up',
+        ]);
+    }
+
+    public function test_wallet_top_up_validates_amount_and_is_not_available_in_production(): void
+    {
+        $customer = User::factory()->create(['role' => User::ROLE_CUSTOMER]);
+        Sanctum::actingAs($customer);
+
+        $this->withHeader('Idempotency-Key', 'wallet-topup-002')
+            ->postJson('/api/v1/wallet/top-ups', ['amount' => 0])
+            ->assertUnprocessable();
+
+        $this->app['env'] = 'production';
+        $this->withHeader('Idempotency-Key', 'wallet-topup-003')
+            ->postJson('/api/v1/wallet/top-ups', ['amount' => 100])
+            ->assertForbidden();
+        $this->app['env'] = 'testing';
+
+        $this->assertSame(0, WalletTransaction::query()->count());
+    }
 
     public function test_customers_can_update_their_profile_without_changing_their_role(): void
     {
