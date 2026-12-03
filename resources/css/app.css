@@ -57,9 +57,7 @@ a {
     min-height: 100vh;
     overflow: hidden;
     color: var(--app-text);
-    background:
-        linear-gradient(var(--app-backdrop-overlay), var(--app-backdrop-overlay)),
-        url('/royal_cinema_preview.jpg') center / cover fixed no-repeat;
+    background: var(--app-page);
 }
 
 .site-header.MuiAppBar-root {

@@ -55,7 +55,7 @@ export const adminResources: AdminResource[] = [
                 ],
             },
             { name: 'password', label: 'Password', type: 'password', helperText: 'At least 8 characters, including uppercase, a number, and a symbol. Leave blank when editing to keep the current password.' },
-            { name: 'password_confirmation', label: 'Confirm password', type: 'password' },
+            { name: 'password_confirmation', label: 'Confirm password', type: 'password', helperText: 'Enter the same password again.' },
             { name: 'status', label: 'Status', type: 'select', defaultValue: 'inactive', options: accountStatus },
         ],
     },
@@ -70,7 +70,7 @@ export const adminResources: AdminResource[] = [
             { name: 'email', label: 'Email', type: 'email', required: true },
             { name: 'phone', label: 'Phone', nullable: true },
             { name: 'password', label: 'Password', type: 'password', helperText: 'At least 8 characters, including uppercase, a number, and a symbol. Leave blank when editing to keep the current password.' },
-            { name: 'password_confirmation', label: 'Confirm password', type: 'password' },
+            { name: 'password_confirmation', label: 'Confirm password', type: 'password', helperText: 'Enter the same password again.' },
             {
                 name: 'role',
                 label: 'Role',

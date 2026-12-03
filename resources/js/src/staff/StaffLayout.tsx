@@ -24,6 +24,8 @@ import MenuRoundedIcon from '@mui/icons-material/MenuRounded';
 import LogoutRoundedIcon from '@mui/icons-material/LogoutRounded';
 import { useAuth } from '../hooks/useAuth';
 import { ColorModeToggle } from '../components/ColorModeToggle';
+import { LanguageSelector } from '../components/LanguageSelector';
+import { useLanguage } from '../hooks/useLanguage';
 import projectLogo from '../assets/logo.png';
 import '../../../css/staff.css';
 
@@ -40,16 +42,17 @@ const navigation: { label: string; path: string; icon: ReactNode }[] = [
 ];
 
 function NavigationContent({ onNavigate }: { onNavigate: () => void }) {
+    const { t } = useLanguage();
     return (
         <Box className="staff-drawer-content">
             <Link to="/staff" className="staff-brand" onClick={onNavigate}>
                 <img src={projectLogo} alt="" className="staff-brand-logo" />
                 <span className="brand-name">
                     CinemaBookingSystem
-                    <span>Staff Operations</span>
+                    <span>{t('Staff Operations')}</span>
                 </span>
             </Link>
-            <Typography className="staff-nav-label">STAFF MENU</Typography>
+            <Typography className="staff-nav-label">{t('STAFF MENU')}</Typography>
             <List disablePadding>
                 {navigation.map((item) => (
                     <ListItemButton
@@ -61,7 +64,7 @@ function NavigationContent({ onNavigate }: { onNavigate: () => void }) {
                         className="staff-nav-item"
                     >
                         <ListItemIcon>{item.icon}</ListItemIcon>
-                        <ListItemText primary={item.label} />
+                        <ListItemText primary={t(item.label)} />
                     </ListItemButton>
                 ))}
             </List>
@@ -72,6 +75,7 @@ function NavigationContent({ onNavigate }: { onNavigate: () => void }) {
 export function StaffLayout() {
     const [mobileOpen, setMobileOpen] = useState(false);
     const { user, signOut } = useAuth();
+    const { t } = useLanguage();
     const navigate = useNavigate();
 
     async function handleSignOut() {
@@ -89,19 +93,20 @@ export function StaffLayout() {
                 <Toolbar className="staff-toolbar">
                     <IconButton
                         className="staff-mobile-menu"
-                        aria-label="Open staff navigation"
+                        aria-label={t('Open staff navigation')}
                         onClick={() => setMobileOpen(true)}
                         sx={{ display: { md: 'none' }, color: 'text.primary' }}
                     >
                         <MenuRoundedIcon />
                     </IconButton>
                     <Box className="staff-topbar-spacer" />
+                    <LanguageSelector />
                     <ColorModeToggle />
                     <Typography className="staff-user-name" sx={{ ml: 1, mr: 2 }}>
-                        {user?.name} (Staff)
+                        {user?.name} ({t('Staff')})
                     </Typography>
                     <Button startIcon={<LogoutRoundedIcon />} onClick={handleSignOut} color="inherit">
-                        Sign out
+                        {t('Sign out')}
                     </Button>
                 </Toolbar>
             </AppBar>

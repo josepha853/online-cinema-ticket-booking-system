@@ -17,6 +17,7 @@ import {
 import ArrowBackRoundedIcon from '@mui/icons-material/ArrowBackRounded';
 import EventSeatRoundedIcon from '@mui/icons-material/EventSeatRounded';
 import { getApiErrorMessage } from '../services/api';
+import { useLanguage } from '../hooks/useLanguage';
 import {
     createCustomerBooking,
     CheckoutQuote,
@@ -46,6 +47,7 @@ type PaymentMethod = 'wallet' | 'card' | 'cash';
 export function BookingPage() {
     const { showId: showIdParam } = useParams();
     const navigate = useNavigate();
+    const { t } = useLanguage();
     const showId = Number(showIdParam);
     const [show, setShow] = useState<Awaited<ReturnType<typeof getShowDetails>> | null>(null);
     const [seats, setSeats] = useState<ShowSeatAvailability[]>([]);
@@ -528,7 +530,7 @@ export function BookingPage() {
     if (loading) {
         return (
             <Container maxWidth="md" className="customer-booking-page">
-                <Box className="customer-loading" role="status" aria-label="Loading show and seat availability">
+                <Box className="customer-loading" role="status" aria-label={t('Loading show and seat availability')}>
                     <CircularProgress color="primary" />
                 </Box>
             </Container>
@@ -540,7 +542,7 @@ export function BookingPage() {
             <Container maxWidth="md" className="customer-booking-page">
                 <Alert severity="error">{error || 'This show is not available.'}</Alert>
                 <Button component={Link} to="/" startIcon={<ArrowBackRoundedIcon />} sx={{ mt: 2 }}>
-                    Browse movies
+                    {t('Browse Movies')}
                 </Button>
             </Container>
         );
@@ -551,18 +553,18 @@ export function BookingPage() {
     return (
         <Container maxWidth="lg" className="customer-booking-page">
             <Button component={Link} to="/" startIcon={<ArrowBackRoundedIcon />} className="customer-back-link">
-                Back to movies
+                {t('Back to movies')}
             </Button>
             <Box className="customer-booking-heading">
                 <Box>
-                    <Typography className="eyebrow">BOOK YOUR MOVIE NIGHT</Typography>
+                    <Typography className="eyebrow">{t('BOOK YOUR MOVIE NIGHT')}</Typography>
                     <Typography component="h1" className="section-title">{show.movie.title}</Typography>
                     <Typography color="text.secondary">
                         {show.auditorium.theater.name} · {show.auditorium.theater.city} · {show.auditorium.name}
                         {' · '}{formatShowDate(show.show_date)} at {formatShowTime(show.show_date, show.start_time)}
                     </Typography>
                 </Box>
-                <Chip label={step === 'seats' ? 'Choose seats' : step === 'checkout' ? '1. Review booking' : step === 'payment' ? '2. Payment method' : '3. Confirmation'} />
+                <Chip label={t(step === 'seats' ? 'Choose seats' : step === 'checkout' ? '1. Review booking' : step === 'payment' ? '2. Payment method' : '3. Confirmation')} />
             </Box>
 
             {error && <Alert severity="error" className="customer-alert">{error}</Alert>}
@@ -572,8 +574,8 @@ export function BookingPage() {
                     <Card className="customer-seat-panel">
                         <CardContent>
                             <SectionHeading title="Choose your seats" subtitle="Select available seats. They are held for a short time when you continue." />
-                            <Box className="customer-screen">SCREEN</Box>
-                            <Box className="customer-seat-map" role="group" aria-label="Auditorium seating map">
+                            <Box className="customer-screen">{t('SCREEN')}</Box>
+                            <Box className="customer-seat-map" role="group" aria-label={t('Auditorium seating map')}>
                                 {seatRows.map(([rowLabel, rowSeats]) => (
                                     <Box className="customer-seat-row" key={rowLabel} role="group" aria-label={`Row ${rowLabel}`}>
                                         <Typography className="customer-seat-row-label">{rowLabel}</Typography>
@@ -599,9 +601,9 @@ export function BookingPage() {
                                                         className={`customer-seat ${selected ? 'selected' : status}`}
                                                         disabled={!available || working}
                                                         onClick={() => toggleSeat(seat)}
-                                                        aria-label={`Seat ${seat.seat.row_label}${seat.seat.seat_number}, ${selected ? 'selected' : statusLabel}`}
+                                                        aria-label={`${t('Seat')} ${seat.seat.row_label}${seat.seat.seat_number}, ${t(selected ? 'selected' : statusLabel)}`}
                                                         aria-pressed={selected}
-                                                        title={`${seat.seat.seat_type} seat · ${selected ? 'selected' : statusLabel}`}
+                                                        title={`${t(seat.seat.seat_type)} ${t('seat')} · ${t(selected ? 'selected' : statusLabel)}`}
                                                     >
                                                         {seat.seat.seat_number}
                                                     </Button>
@@ -612,19 +614,19 @@ export function BookingPage() {
                                 ))}
                             </Box>
                             <Stack direction="row" spacing={2} className="customer-seat-legend">
-                                <span><i className="available" />Available</span>
-                                <span><i className="held" />Temporarily held</span>
-                                <span><i className="reserved" />Reserved</span>
-                                <span><i className="sold" />Sold</span>
-                                <span><i className="selected" />Selected</span>
+                                <span><i className="available" />{t('Available')}</span>
+                                <span><i className="held" />{t('Temporarily held')}</span>
+                                <span><i className="reserved" />{t('Reserved')}</span>
+                                <span><i className="sold" />{t('Sold')}</span>
+                                <span><i className="selected" />{t('Selected')}</span>
                             </Stack>
                         </CardContent>
                     </Card>
                     <Card className="customer-booking-summary">
                         <CardContent>
-                            <Typography className="customer-panel-title">Your selection</Typography>
+                            <Typography className="customer-panel-title">{t('Your selection')}</Typography>
                             <Typography color="text.secondary">
-                                {selectedSeatIds.length} {selectedSeatIds.length === 1 ? 'seat' : 'seats'} selected
+                                {selectedSeatIds.length} {t(selectedSeatIds.length === 1 ? 'seat' : 'seats')} {t('selected')}
                             </Typography>
                             <Stack spacing={1} className="customer-seat-ticket-list">
                                 {selectedSeatIds.map((seatId) => {
@@ -640,12 +642,12 @@ export function BookingPage() {
                                                 select
                                                 size="small"
                                                 fullWidth
-                                                label="Ticket category"
+                                                label={t('Ticket category')}
                                                 value={seatTicketTypeIds[seatId] ?? ''}
                                                 InputLabelProps={{ shrink: true }}
                                                 onChange={(event) => assignTicketType(seatId, event.target.value)}
                                             >
-                                                <MenuItem value="" disabled>Choose a category</MenuItem>
+                                                <MenuItem value="" disabled>{t('Choose a category')}</MenuItem>
                                                 {(show?.ticket_types ?? []).map((ticketType) => {
                                                     const assignedElsewhere = selectedSeatIds.filter(
                                                         (selectedId) => selectedId !== seatId
@@ -672,16 +674,16 @@ export function BookingPage() {
                             {availableTicketTypes.length === 0 ? (
                                 <Alert severity="warning" className="customer-ticket-inventory-message">
                                     {showHasTicketTypes
-                                        ? 'Tickets for this show are sold out. Please choose another show.'
-                                        : 'No ticket types are configured for this show yet. Please ask the cinema to add ticket categories.'}
+                                        ? t('Tickets for this show are sold out. Please choose another show.')
+                                        : t('No ticket types are configured for this show yet. Please ask the cinema to add ticket categories.')}
                                 </Alert>
                             ) : unassignedSeatCount > 0 ? (
                                 <Alert severity="info" className="customer-ticket-inventory-message">
-                                    Assign a ticket category to each selected seat.
+                                    {t('Assign a ticket category to each selected seat.')}
                                 </Alert>
                             ) : overLimitTicketType ? (
                                 <Alert severity="info" className="customer-ticket-inventory-message">
-                                    Only {overLimitTicketType.quantity_remaining} {overLimitTicketType.name} ticket(s) remain.
+                                    {t('Only')} {overLimitTicketType.quantity_remaining} {t(overLimitTicketType.name)} {t('ticket(s) remain.')}
                                 </Alert>
                             ) : null}
                             {ticketBreakdown.map(({ type, quantity }) => (
@@ -690,7 +692,7 @@ export function BookingPage() {
                                 </Typography>
                             ))}
                             <Box className="customer-checkout-line">
-                                <Typography className="customer-card-title">Estimated total</Typography>
+                                <Typography className="customer-card-title">{t('Estimated total')}</Typography>
                                 <Typography className="customer-booking-total">{formatMoney(totalPrice, currency)}</Typography>
                             </Box>
                             <Button
@@ -699,10 +701,10 @@ export function BookingPage() {
                                 onClick={() => void holdSeats()}
                             >
                                 {working
-                                    ? 'Holding seats…'
+                                    ? t('Holding seats…')
                                     : availableTicketTypes.length === 0
-                                        ? 'Tickets unavailable'
-                                        : 'Continue to checkout'}
+                                        ? t('Tickets unavailable')
+                                        : t('Continue to checkout')}
                             </Button>
                         </CardContent>
                     </Card>
@@ -712,7 +714,7 @@ export function BookingPage() {
             {step === 'checkout' && (
                 <Card className="customer-checkout-card">
                     <CardContent>
-                        <SectionHeading title="Step 1: Review your booking" subtitle="Confirm the show, seats, ticket categories, and promotion before continuing." />
+                        <SectionHeading title={t('Step 1: Review your booking')} subtitle={t('Confirm the show, seats, ticket categories, and promotion before continuing.')} />
                         <HoldCountdown secondsRemaining={holdSecondsRemaining} />
                         <Typography color="text.secondary">
                             {show.auditorium.theater.name} · {show.auditorium.theater.city} · {show.auditorium.name}
@@ -720,9 +722,9 @@ export function BookingPage() {
                         </Typography>
                         <Box className="customer-checkout-line">
                             <Box>
-                                <Typography className="customer-card-title">{selectedSeatIds.length} selected seats</Typography>
+                                <Typography className="customer-card-title">{selectedSeatIds.length} {t('selected seats')}</Typography>
                                 <Typography color="text.secondary">
-                                    Seats: {seats.filter((seat) => selectedSeatIds.includes(seat.seat_id))
+                                    {t('Seats')}: {seats.filter((seat) => selectedSeatIds.includes(seat.seat_id))
                                         .map((seat) => `${seat.seat.row_label}${seat.seat.seat_number}`)
                                         .join(', ')}
                                 </Typography>
@@ -740,40 +742,40 @@ export function BookingPage() {
                         </Stack>
                         <TextField
                             fullWidth
-                            label="Promotion code"
-                            placeholder="Enter code"
+                            label={t('Promotion code')}
+                            placeholder={t('Enter code')}
                             value={promotionCode}
                             onChange={(event) => setPromotionCode(event.target.value)}
                             disabled={working}
                             inputProps={{ autoComplete: 'off' }}
                         />
                         <Button onClick={() => void applyPromotion()} disabled={working || !checkoutQuote}>
-                            {working ? 'Updating total…' : appliedPromotionCode ? 'Apply another code' : 'Apply promotion'}
+                            {t(working ? 'Updating total…' : appliedPromotionCode ? 'Apply another code' : 'Apply promotion')}
                         </Button>
                         {checkoutQuote && (
                             <Stack spacing={0.5} className="customer-ticket-breakdown-list">
                                 <Typography className="customer-ticket-breakdown">
-                                    Subtotal: {formatMoney(Number(checkoutQuote.subtotal), checkoutQuote.currency)}
+                                    {t('Subtotal')}: {formatMoney(Number(checkoutQuote.subtotal), checkoutQuote.currency)}
                                 </Typography>
                                 {Number(checkoutQuote.promotion_discount) > 0 && (
                                     <Typography className="customer-ticket-breakdown">
-                                        Promotion {appliedPromotionCode ? `(${appliedPromotionCode})` : ''}: −
+                                        {t('Promotion')} {appliedPromotionCode ? `(${appliedPromotionCode})` : ''}: −
                                         {formatMoney(Number(checkoutQuote.promotion_discount), checkoutQuote.currency)}
                                     </Typography>
                                 )}
                                 <Typography className="customer-ticket-breakdown">
-                                    Booking fee: {formatMoney(Number(checkoutQuote.booking_fee), checkoutQuote.currency)}
+                                    {t('Booking fee')}: {formatMoney(Number(checkoutQuote.booking_fee), checkoutQuote.currency)}
                                 </Typography>
                             </Stack>
                         )}
                         <Typography className="customer-checkout-total">
-                            {appliedPromotionCode ? `Code ${appliedPromotionCode} applied · ` : ''}
-                            Total: {formatMoney(Number(checkoutQuote?.total ?? totalPrice), checkoutQuote?.currency ?? currency)}
+                            {appliedPromotionCode ? `${t('Code')} ${appliedPromotionCode} ${t('applied')} · ` : ''}
+                            {t('Total')}: {formatMoney(Number(checkoutQuote?.total ?? totalPrice), checkoutQuote?.currency ?? currency)}
                         </Typography>
                         <Box className="customer-checkout-actions">
-                            <Button onClick={() => void editSeats()} disabled={working}>Change seats</Button>
+                            <Button onClick={() => void editSeats()} disabled={working}>{t('Change seats')}</Button>
                             <Button variant="contained" onClick={() => void createBooking()} disabled={working || !checkoutQuote || !hasEnoughTicketInventory}>
-                                {working ? 'Preparing checkout…' : 'Continue to payment'}
+                                {t(working ? 'Preparing checkout…' : 'Continue to payment')}
                             </Button>
                         </Box>
                     </CardContent>
@@ -783,13 +785,13 @@ export function BookingPage() {
             {step === 'payment' && booking && (
                 <Card className="customer-checkout-card">
                     <CardContent>
-                        <SectionHeading title="Step 2: Choose a payment method" subtitle="Pay now to confirm these seats, or reserve eligible seats for payment at the counter." />
+                        <SectionHeading title={t('Step 2: Choose a payment method')} subtitle={t('Pay now to confirm these seats, or reserve eligible seats for payment at the counter.')} />
                         <HoldCountdown secondsRemaining={holdSecondsRemaining} />
                         <Box className="customer-checkout-line">
                             <Box>
-                                <Typography className="customer-card-title">Booking {booking.booking_reference}</Typography>
+                                <Typography className="customer-card-title">{t('Booking')} {booking.booking_reference}</Typography>
                                 {paymentMethod === 'wallet' && (
-                                    <Typography color="text.secondary">Wallet balance: {formatMoney(Number(wallet?.balance ?? 0), wallet?.currency ?? currency)}</Typography>
+                                    <Typography color="text.secondary">{t('Wallet balance')}: {formatMoney(Number(wallet?.balance ?? 0), wallet?.currency ?? currency)}</Typography>
                                 )}
                             </Box>
                             <Typography className="customer-booking-total">{formatMoney(Number(booking.total_amount), currency)}</Typography>
@@ -797,7 +799,7 @@ export function BookingPage() {
                         <TextField
                             select
                             fullWidth
-                            label="Payment method"
+                            label={t('Payment method')}
                             value={paymentMethod}
                             InputLabelProps={{ shrink: true }}
                             onChange={(event) => {
@@ -809,18 +811,18 @@ export function BookingPage() {
                                 }
                             }}
                         >
-                            <MenuItem value="wallet">CinemaBook wallet</MenuItem>
-                            {paymentOptions.card_enabled && <MenuItem value="card">Credit/debit card (simulation)</MenuItem>}
-                            {paymentOptions.cash_enabled && <MenuItem value="cash">Pay in person at the counter</MenuItem>}
+                            <MenuItem value="wallet">{t('CinemaBook wallet')}</MenuItem>
+                            {paymentOptions.card_enabled && <MenuItem value="card">{t('Credit/debit card (simulation)')}</MenuItem>}
+                            {paymentOptions.cash_enabled && <MenuItem value="cash">{t('Pay in person at the counter')}</MenuItem>}
                         </TextField>
                         {paymentMethod === 'card' && (
                             <Stack spacing={1.5}>
                                 <Alert severity="info">
-                                    Simulated approval for local/testing only. No real charge will be made; card details stay in this browser and are never sent to or stored by the server.
+                                    {t('Simulated approval for local/testing only. No real charge will be made; card details stay in this browser and are never sent to or stored by the server.')}
                                 </Alert>
                                 <TextField
                                     fullWidth
-                                    label="Cardholder name"
+                                    label={t('Cardholder name')}
                                     autoComplete="cc-name"
                                     value={cardholderName}
                                     onChange={(event) => setCardholderName(event.target.value)}
@@ -828,7 +830,7 @@ export function BookingPage() {
                                 />
                                 <TextField
                                     fullWidth
-                                    label="Card number"
+                                    label={t('Card number')}
                                     autoComplete="cc-number"
                                     value={cardNumber}
                                     onChange={(event) => setCardNumber(event.target.value.replace(/[^\d -]/g, '').slice(0, 23))}
@@ -838,7 +840,7 @@ export function BookingPage() {
                                 <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5}>
                                     <TextField
                                         fullWidth
-                                        label="Expiry (MM/YY)"
+                                        label={t('Expiry (MM/YY)')}
                                         placeholder="MM/YY"
                                         autoComplete="cc-exp"
                                         value={cardExpiry}
@@ -847,7 +849,7 @@ export function BookingPage() {
                                     />
                                     <TextField
                                         fullWidth
-                                        label="CVV"
+                                        label={t('CVV')}
                                         autoComplete="cc-csc"
                                         value={cardCvv}
                                         onChange={(event) => setCardCvv(event.target.value.replace(/\D/g, '').slice(0, 4))}
@@ -859,20 +861,20 @@ export function BookingPage() {
                         )}
                         {paymentMethod === 'cash' && (
                             <Alert severity="warning">
-                                Your seats will be reserved until 30 minutes before the show. Pay
+                                {t('Your seats will be reserved until 30 minutes before the show. Pay')}
                                 {' '}{formatMoney(Number(booking.total_amount), currency)} at the theater counter before the reservation expires.
                             </Alert>
                         )}
                         {paymentMethod === 'wallet' && Number(wallet?.balance ?? 0) < Number(booking.total_amount) && (
                             <Alert severity="warning">
-                                Your wallet balance is not enough to pay for this booking.
+                                {t('Your wallet balance is not enough to pay for this booking.')}
                             </Alert>
                         )}
                         <Box className="customer-checkout-actions">
                             <Button
                                 onClick={() => navigate('/account?section=bookings')}
                             >
-                                Pay later
+                                {t('Pay later')}
                             </Button>
                             <Button
                                 variant="contained"
@@ -882,12 +884,12 @@ export function BookingPage() {
                                 )}
                             >
                                 {working
-                                    ? paymentMethod === 'cash' ? 'Reserving seats…' : 'Processing payment…'
+                                    ? paymentMethod === 'cash' ? t('Reserving seats…') : t('Processing payment…')
                                     : paymentMethod === 'wallet'
-                                        ? 'Pay with wallet'
+                                        ? t('Pay with wallet')
                                         : paymentMethod === 'cash'
-                                            ? 'Reserve and pay at counter'
-                                            : 'Approve simulated card payment'}
+                                            ? t('Reserve and pay at counter')
+                                            : t('Approve simulated card payment')}
                             </Button>
                         </Box>
                     </CardContent>
@@ -900,9 +902,9 @@ export function BookingPage() {
                         {booking.status === 'confirmed' ? (
                             <>
                                 <Box className="customer-complete-icon"><EventSeatRoundedIcon /></Box>
-                                <Typography component="h2" className="section-title">Your booking is confirmed.</Typography>
+                                <Typography component="h2" className="section-title">{t('Your booking is confirmed.')}</Typography>
                                 <Typography color="text.secondary">
-                                    Booking reference: {booking.booking_reference}. Present your ticket QR code at the theater.
+                                    {t('Booking reference:')} {booking.booking_reference}. {t('Present your ticket QR code at the theater.')}
                                 </Typography>
                                 {ticketQrUrls.map(({ ticketId, url }) => (
                                     <Box className="customer-ticket-qr" key={ticketId}>
@@ -911,40 +913,40 @@ export function BookingPage() {
                                     </Box>
                                 ))}
                                 <Button variant="contained" onClick={() => navigate('/account?section=tickets')}>
-                                    View my tickets
+                                    {t('View my tickets')}
                                 </Button>
                             </>
                         ) : booking.status === 'pending' && paymentMethod === 'cash' ? (
                             <>
                                 <Box className="customer-complete-icon"><EventSeatRoundedIcon /></Box>
-                                <Typography component="h2" className="section-title">Your seats are reserved.</Typography>
+                                <Typography component="h2" className="section-title">{t('Your seats are reserved.')}</Typography>
                                 <Typography color="text.secondary">
-                                    Booking reference: {booking.booking_reference}. Pay
+                                    {t('Booking reference:')} {booking.booking_reference}. {t('Pay')}
                                     {' '}{formatMoney(Number(booking.total_amount), currency)} at the theater counter before this reservation expires.
-                                    Tickets and QR codes will be issued after staff records your payment.
+                                    {t('Tickets and QR codes will be issued after staff records your payment.')}
                                 </Typography>
-                                <HoldCountdown secondsRemaining={holdSecondsRemaining} label="Cash reservation expires in" />
+                                <HoldCountdown secondsRemaining={holdSecondsRemaining} label={t('Cash reservation expires in')} />
                                 <Button onClick={() => navigate('/account?section=bookings')}>
-                                    View my booking
+                                    {t('View my booking')}
                                 </Button>
                             </>
                         ) : booking.status === 'pending' ? (
                             <>
                                 <CircularProgress color="primary" />
-                                <Typography component="h2" className="section-title">Confirming your booking.</Typography>
+                                <Typography component="h2" className="section-title">{t('Confirming your booking.')}</Typography>
                                 <Typography color="text.secondary">
-                                    Payment was accepted. Your booking reference is {booking.booking_reference}; tickets are being issued.
+                                    {t('Payment was accepted. Your booking reference is')} {booking.booking_reference}; {t('tickets are being issued.')}
                                 </Typography>
                             </>
                         ) : (
                             <>
                                 <Box className="customer-complete-icon"><EventSeatRoundedIcon /></Box>
-                                <Typography component="h2" className="section-title">This reservation is no longer active.</Typography>
+                                <Typography component="h2" className="section-title">{t('This reservation is no longer active.')}</Typography>
                                 <Typography color="text.secondary">
-                                    Booking {booking.booking_reference} expired or was cancelled. Please choose another showtime to book.
+                                    {t('Booking')} {booking.booking_reference} {t('expired or was cancelled. Please choose another showtime to book.')}
                                 </Typography>
                                 <Button variant="contained" onClick={() => navigate('/')}>
-                                    Browse movies
+                                    {t('Browse Movies')}
                                 </Button>
                             </>
                         )}

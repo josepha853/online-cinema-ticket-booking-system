@@ -20,6 +20,7 @@ import VisibilityOffRoundedIcon from '@mui/icons-material/VisibilityOffRounded';
 import LockResetRoundedIcon from '@mui/icons-material/LockResetRounded';
 import CheckCircleRoundedIcon from '@mui/icons-material/CheckCircleRounded';
 import { useAuth } from '../hooks/useAuth';
+import { useLanguage } from '../hooks/useLanguage';
 import { api, getApiErrorMessage, getApiValidationErrors } from '../services/api';
 
 interface AuthPageProps {
@@ -29,6 +30,7 @@ interface AuthPageProps {
 export function AuthPage({ mode }: AuthPageProps) {
     const isRegister = mode === 'register';
     const { signIn, signUp, verifyEmail } = useAuth();
+    const { t } = useLanguage();
     const navigate = useNavigate();
     const location = useLocation();
 
@@ -109,11 +111,11 @@ export function AuthPage({ mode }: AuthPageProps) {
         if (isRegister) {
             const passwordErrors: string[] = [];
 
-            if (password.length < 8) passwordErrors.push('Use at least 8 characters.');
-            if (!/[A-Z]/.test(password)) passwordErrors.push('Add at least one uppercase letter.');
-            if (!/[0-9]/.test(password)) passwordErrors.push('Add at least one number.');
-            if (!/[^A-Za-z0-9]/.test(password)) passwordErrors.push('Add at least one special character.');
-            if (password !== passwordConfirmation) passwordErrors.push('The passwords do not match.');
+            if (password.length < 8) passwordErrors.push(t('Use at least 8 characters.'));
+            if (!/[A-Z]/.test(password)) passwordErrors.push(t('Add at least one uppercase letter.'));
+            if (!/[0-9]/.test(password)) passwordErrors.push(t('Add at least one number.'));
+            if (!/[^A-Za-z0-9]/.test(password)) passwordErrors.push(t('Add at least one special character.'));
+            if (password !== passwordConfirmation) passwordErrors.push(t('The passwords do not match.'));
 
             if (passwordErrors.length) {
                 setFieldErrors({ password: passwordErrors.join(' ') });
@@ -341,14 +343,14 @@ export function AuthPage({ mode }: AuthPageProps) {
         <Box className={`auth-page ${isRegister ? 'auth-page-register' : 'auth-page-login'}`}>
             <Container maxWidth="sm" className="auth-container">
                 <Box className="auth-card">
-                    <Typography className="eyebrow">{isRegister ? 'JOIN CINEMABOOK' : 'WELCOME BACK'}</Typography>
+                    <Typography className="eyebrow">{t(isRegister ? 'JOIN CINEMABOOK' : 'WELCOME BACK')}</Typography>
                     <Typography component="h1" className="auth-title">
-                        {isRegister ? 'Make room for movie nights.' : 'Good to see you again.'}
+                        {t(isRegister ? 'Make room for movie nights.' : 'Good to see you again.')}
                     </Typography>
                     <Typography className="auth-description">
-                        {isRegister
+                        {t(isRegister
                             ? 'Create a customer account to keep your tickets and bookings together.'
-                            : 'Sign in to pick up where your next movie night begins.'}
+                            : 'Sign in to pick up where your next movie night begins.')}
                     </Typography>
 
                     {verificationRequired && (
@@ -362,12 +364,12 @@ export function AuthPage({ mode }: AuthPageProps) {
                                     disabled={resendingVerification}
                                     onClick={() => void handleResendVerification()}
                                 >
-                                    {resendingVerification ? 'Sending…' : 'Resend verification code'}
+                                    {t(resendingVerification ? 'Sending…' : 'Resend verification code')}
                                 </Button>
                             }
                         >
                             <Box>
-                                Your account is currently inactive. Please verify your email to activate it.
+                                {t('Your account is currently inactive. Please verify your email to activate it.')}
                                 {verificationResendMessage && (
                                     <Typography component="div" variant="body2" sx={{ mt: 1 }}>
                                         {verificationResendMessage}
@@ -394,7 +396,7 @@ export function AuthPage({ mode }: AuthPageProps) {
                                         });
                                     }}
                                 >
-                                    Verify email
+                                    {t('Verify email')}
                                 </Button>
                             ) : undefined}
                         >
@@ -405,7 +407,7 @@ export function AuthPage({ mode }: AuthPageProps) {
                     <Box component="form" className="auth-form" onSubmit={handleSubmit}>
                         {isRegister && (
                             <TextField
-                                label="Full name"
+                                label={t('Full name')}
                                 value={name}
                                 onChange={(event) => setName(event.target.value)}
                                 autoComplete="name"
@@ -415,7 +417,7 @@ export function AuthPage({ mode }: AuthPageProps) {
                             />
                         )}
                         <TextField
-                            label="Email address"
+                            label={t('Email address')}
                             type="email"
                             value={email}
                             onChange={(event) => setEmail(event.target.value)}
@@ -426,7 +428,7 @@ export function AuthPage({ mode }: AuthPageProps) {
                         />
                         {isRegister && (
                             <TextField
-                                label="Phone number (optional)"
+                                label={t('Phone number (optional)')}
                                 type="tel"
                                 value={phone}
                                 onChange={(event) => setPhone(event.target.value.replace(/\D/g, '').slice(0, 10))}
@@ -434,23 +436,23 @@ export function AuthPage({ mode }: AuthPageProps) {
                                 inputProps={{ inputMode: 'numeric', maxLength: 10, pattern: '(078|079|073)[0-9]{7}' }}
                                 placeholder="0781234567"
                                 error={Boolean(fieldErrors.phone)}
-                                helperText={fieldErrors.phone || 'Enter 10 digits starting with 078, 079, or 073.'}
+                                helperText={fieldErrors.phone ? t(fieldErrors.phone) : t('Enter 10 digits starting with 078, 079, or 073.')}
                             />
                         )}
                         <TextField
-                            label="Password"
+                            label={t('Password')}
                             type={showPassword ? 'text' : 'password'}
                             value={password}
                             onChange={(event) => setPassword(event.target.value)}
                             autoComplete={isRegister ? 'new-password' : 'current-password'}
                             required
                             error={Boolean(fieldErrors.password)}
-                            helperText={fieldErrors.password || (isRegister ? 'At least 12 characters with uppercase, number and symbol.' : undefined)}
+                            helperText={fieldErrors.password ? t(fieldErrors.password) : (isRegister ? t('At least 12 characters with uppercase, number and symbol.') : undefined)}
                             InputProps={{
                                 endAdornment: (
                                     <InputAdornment position="end">
                                         <IconButton
-                                            aria-label={showPassword ? 'Hide password' : 'Show password'}
+                                            aria-label={t(showPassword ? 'Hide password' : 'Show password')}
                                             onClick={() => setShowPassword((prev) => !prev)}
                                             edge="end"
                                         >
@@ -462,7 +464,7 @@ export function AuthPage({ mode }: AuthPageProps) {
                         />
                         {isRegister && (
                             <TextField
-                                label="Confirm password"
+                                label={t('Confirm password')}
                                 type={showPasswordConfirmation ? 'text' : 'password'}
                                 value={passwordConfirmation}
                                 onChange={(event) => setPasswordConfirmation(event.target.value)}
@@ -474,7 +476,7 @@ export function AuthPage({ mode }: AuthPageProps) {
                                     endAdornment: (
                                         <InputAdornment position="end">
                                             <IconButton
-                                                aria-label={showPasswordConfirmation ? 'Hide password confirmation' : 'Show password confirmation'}
+                                                aria-label={t(showPasswordConfirmation ? 'Hide password confirmation' : 'Show password confirmation')}
                                                 onClick={() => setShowPasswordConfirmation((prev) => !prev)}
                                                 edge="end"
                                             >
@@ -506,20 +508,20 @@ export function AuthPage({ mode }: AuthPageProps) {
                                         '&:hover': { background: 'transparent', textDecoration: 'underline' },
                                     }}
                                 >
-                                    Forgot password?
+                                    {t('Forgot password?')}
                                 </Button>
                             </Box>
                         )}
 
                         <Button type="submit" variant="contained" disabled={submitting} className="auth-submit">
-                            {submitting ? 'Please wait…' : isRegister ? 'Create customer account' : 'Sign in'}
+                            {t(submitting ? 'Please wait…' : isRegister ? 'Create customer account' : 'Sign in')}
                         </Button>
                     </Box>
 
                     <Typography className="auth-switch">
-                        {isRegister ? 'Already have an account?' : 'New to our cinema?'}{' '}
+                        {t(isRegister ? 'Already have an account?' : 'New to our cinema?')}{' '}
                         <Link to={isRegister ? '/login' : '/register'} state={location.state}>
-                            {isRegister ? 'Sign in' : 'Create an account'}
+                            {t(isRegister ? 'Sign in' : 'Create an account')}
                         </Link>
                     </Typography>
                 </Box>
@@ -541,7 +543,7 @@ export function AuthPage({ mode }: AuthPageProps) {
             >
                 <DialogTitle sx={{ display: 'flex', alignItems: 'center', gap: 1.5, fontWeight: 800 }}>
                     <CheckCircleRoundedIcon sx={{ color: '#f5b942' }} />
-                    Verify Your Email
+                    {t('Verify Your Email')}
                 </DialogTitle>
                 <DialogContent>
                     {otpMessage && (
@@ -550,12 +552,12 @@ export function AuthPage({ mode }: AuthPageProps) {
                         </Alert>
                     )}
                     <Typography variant="body2" sx={{ color: '#a5a6ad', mb: 2 }}>
-                        Enter the 6-digit code sent to <strong>{otpEmail}</strong>.
+                        {t('Enter the 6-digit code sent to')} <strong>{otpEmail}</strong>.
                     </Typography>
                     <Box component="form" id="verify-otp-form" onSubmit={handleVerifyOtp}>
                         <TextField
                             fullWidth
-                            label="Verification Code"
+                            label={t('Verification Code')}
                             value={otp}
                             onChange={(event) => setOtp(event.target.value.replace(/\D/g, '').slice(0, 6))}
                             inputProps={{ inputMode: 'numeric', maxLength: 6 }}
@@ -568,7 +570,7 @@ export function AuthPage({ mode }: AuthPageProps) {
                 </DialogContent>
                 <DialogActions sx={{ px: 3, pb: 3 }}>
                     <Button onClick={handleResendOtp} disabled={otpLoading} sx={{ color: '#f5b942' }}>
-                        Resend OTP
+                        {t('Resend OTP')}
                     </Button>
                     <Button
                         type="submit"
@@ -577,7 +579,7 @@ export function AuthPage({ mode }: AuthPageProps) {
                         disabled={otpLoading || otp.length !== 6}
                         className="auth-submit"
                     >
-                        {otpLoading ? 'Please wait…' : 'Verify & Sign In'}
+                        {t(otpLoading ? 'Please wait…' : 'Verify & Sign In')}
                     </Button>
                 </DialogActions>
             </Dialog>
@@ -599,7 +601,7 @@ export function AuthPage({ mode }: AuthPageProps) {
             >
                 <DialogTitle sx={{ display: 'flex', alignItems: 'center', gap: 1.5, fontWeight: 800 }}>
                     <LockResetRoundedIcon sx={{ color: '#f5b942' }} />
-                    Reset Password
+                    {t('Reset Password')}
                 </DialogTitle>
                 <DialogContent>
                     {forgotMessage && (
@@ -611,11 +613,11 @@ export function AuthPage({ mode }: AuthPageProps) {
                     {forgotStep === 'request' ? (
                         <Box component="form" id="forgot-req-form" onSubmit={handleRequestReset} sx={{ mt: 1 }}>
                             <Typography variant="body2" sx={{ color: '#a5a6ad', mb: 2 }}>
-                                Enter your account email to receive your password reset token.
+                                {t('Enter your account email to receive your password reset token.')}
                             </Typography>
                             <TextField
                                 fullWidth
-                                label="Your Account Email"
+                                label={t('Your Account Email')}
                                 type="email"
                                 value={forgotEmail}
                                 onChange={(e) => setForgotEmail(e.target.value)}
@@ -626,11 +628,11 @@ export function AuthPage({ mode }: AuthPageProps) {
                     ) : (
                         <Box component="form" id="forgot-confirm-form" onSubmit={handleConfirmReset} sx={{ mt: 1 }}>
                             <Typography variant="body2" sx={{ color: '#a5a6ad', mb: 2 }}>
-                                Enter the reset token and choose a new secure password (min 12 chars).
+                                {t('Enter the reset token and choose a new secure password (min 12 chars).')}
                             </Typography>
                             <TextField
                                 fullWidth
-                                label="Reset Token / Code"
+                                label={t('Reset Token / Code')}
                                 value={resetToken}
                                 onChange={(e) => setResetToken(e.target.value)}
                                 required
@@ -638,7 +640,7 @@ export function AuthPage({ mode }: AuthPageProps) {
                             />
                             <TextField
                                 fullWidth
-                                label="New Password"
+                                label={t('New Password')}
                                 type={showResetPassword ? 'text' : 'password'}
                                 value={newResetPassword}
                                 onChange={(e) => setNewResetPassword(e.target.value)}
@@ -648,7 +650,7 @@ export function AuthPage({ mode }: AuthPageProps) {
                                     endAdornment: (
                                         <InputAdornment position="end">
                                             <IconButton
-                                                aria-label="Toggle password"
+                                                aria-label={t('Toggle password')}
                                                 onClick={() => setShowResetPassword(!showResetPassword)}
                                                 edge="end"
                                                 sx={{ color: 'rgba(255,255,255,0.7)' }}
@@ -661,7 +663,7 @@ export function AuthPage({ mode }: AuthPageProps) {
                             />
                             <TextField
                                 fullWidth
-                                label="Confirm New Password"
+                                label={t('Confirm New Password')}
                                 type={showResetPasswordConfirm ? 'text' : 'password'}
                                 value={newResetPasswordConfirm}
                                 onChange={(e) => setNewResetPasswordConfirm(e.target.value)}
@@ -670,7 +672,7 @@ export function AuthPage({ mode }: AuthPageProps) {
                                     endAdornment: (
                                         <InputAdornment position="end">
                                             <IconButton
-                                                aria-label="Toggle password confirmation"
+                                                aria-label={t('Toggle password confirmation')}
                                                 onClick={() => setShowResetPasswordConfirm(!showResetPasswordConfirm)}
                                                 edge="end"
                                                 sx={{ color: 'rgba(255,255,255,0.7)' }}
@@ -686,7 +688,7 @@ export function AuthPage({ mode }: AuthPageProps) {
                 </DialogContent>
                 <DialogActions sx={{ p: 2.5, pt: 1 }}>
                     <Button onClick={() => setForgotOpen(false)} sx={{ color: '#a5a6ad' }}>
-                        Cancel
+                        {t('Cancel')}
                     </Button>
                     {forgotStep === 'request' ? (
                         <Button

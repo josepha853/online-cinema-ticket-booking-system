@@ -25,6 +25,8 @@ import MenuRoundedIcon from '@mui/icons-material/MenuRounded';
 import LogoutRoundedIcon from '@mui/icons-material/LogoutRounded';
 import { useAuth } from '../hooks/useAuth';
 import { ColorModeToggle } from '../components/ColorModeToggle';
+import { LanguageSelector } from '../components/LanguageSelector';
+import { useLanguage } from '../hooks/useLanguage';
 import projectLogo from '../assets/logo.png';
 import '../../../css/manager.css';
 
@@ -41,16 +43,17 @@ const navigation: { label: string; path: string; icon: ReactNode }[] = [
 ];
 
 function NavigationContent({ onNavigate }: { onNavigate: () => void }) {
+    const { t } = useLanguage();
     return (
         <Box className="manager-drawer-content">
             <Link to="/manager" className="manager-brand" onClick={onNavigate}>
                 <img src={projectLogo} alt="" className="manager-brand-logo" />
                 <span className="brand-name">
                     CinemaBookingSystem
-                    <span>Manager Operations</span>
+                    <span>{t('Manager Operations')}</span>
                 </span>
             </Link>
-            <Typography className="manager-nav-label">MANAGER OPERATIONS</Typography>
+            <Typography className="manager-nav-label">{t('MANAGER OPERATIONS')}</Typography>
             <List disablePadding>
                 {navigation.map((item) => (
                     <ListItemButton
@@ -62,7 +65,7 @@ function NavigationContent({ onNavigate }: { onNavigate: () => void }) {
                         className="manager-nav-item"
                     >
                         <ListItemIcon>{item.icon}</ListItemIcon>
-                        <ListItemText primary={item.label} />
+                        <ListItemText primary={t(item.label)} />
                     </ListItemButton>
                 ))}
             </List>
@@ -73,6 +76,7 @@ function NavigationContent({ onNavigate }: { onNavigate: () => void }) {
 export function ManagerLayout() {
     const [mobileOpen, setMobileOpen] = useState(false);
     const { user, signOut } = useAuth();
+    const { t } = useLanguage();
     const navigate = useNavigate();
 
     async function handleSignOut() {
@@ -89,19 +93,20 @@ export function ManagerLayout() {
             <AppBar position="fixed" elevation={0} className="manager-topbar">
                 <Toolbar className="manager-toolbar">
                     <IconButton
-                        aria-label="Open navigation"
+                        aria-label={t('Open navigation')}
                         onClick={() => setMobileOpen(true)}
                         sx={{ display: { md: 'none' }, color: 'text.primary' }}
                     >
                         <MenuRoundedIcon />
                     </IconButton>
                     <Box className="manager-topbar-spacer" />
+                    <LanguageSelector />
                     <ColorModeToggle />
                     <Typography className="manager-user-name" sx={{ ml: 1, mr: 2 }}>
-                        {user?.name} (Cinema Manager)
+                        {user?.name} ({t('Cinema Manager')})
                     </Typography>
                     <Button startIcon={<LogoutRoundedIcon />} onClick={handleSignOut} color="inherit">
-                        Sign out
+                        {t('Sign out')}
                     </Button>
                 </Toolbar>
             </AppBar>

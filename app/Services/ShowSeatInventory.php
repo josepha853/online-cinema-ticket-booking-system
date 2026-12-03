@@ -56,6 +56,35 @@ class ShowSeatInventory
         }
     }
 
+    /**
+     * Add the new seat to existing show inventories without changing booked seats.
+     *
+     * @param iterable<Show> $shows
+     */
+    public function addSeatToShows(Seat $seat, iterable $shows): void
+    {
+        if ($seat->status === 'inactive') {
+            return;
+        }
+
+        $status = in_array($seat->status, ['active', 'available'], true) ? 'available' : 'blocked';
+        $rows = [];
+
+        foreach ($shows as $show) {
+            $rows[] = [
+                'show_id' => $show->getKey(),
+                'seat_id' => $seat->getKey(),
+                'status' => $status,
+                'hold_expires_at' => null,
+                'held_by' => null,
+            ];
+        }
+
+        if ($rows !== []) {
+            ShowSeat::query()->insertOrIgnore($rows);
+        }
+    }
+
     public function hold(Show $show, User $user, array $seatIds): ?Collection
     {
         return DB::transaction(function () use ($show, $user, $seatIds): ?Collection {

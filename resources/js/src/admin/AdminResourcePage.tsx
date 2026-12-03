@@ -1,4 +1,5 @@
-import { FormEvent, useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { FormEvent, MouseEvent } from 'react';
 import {
     Alert,
     Box,
@@ -87,6 +88,23 @@ function formatFieldLabel(field: string): string {
     return field.replaceAll('_', ' ').replace(/\b\w/g, (letter) => letter.toUpperCase());
 }
 
+function getPasswordValidationError(password: string): string | null {
+    if (Array.from(password).length < 8) {
+        return 'Password must be at least 8 characters.';
+    }
+    if (!/\p{Lu}/u.test(password)) {
+        return 'Password must contain an uppercase letter.';
+    }
+    if (!/\p{N}/u.test(password)) {
+        return 'Password must contain a number.';
+    }
+    if (!/\p{Z}|\p{S}|\p{P}/u.test(password)) {
+        return 'Password must contain a symbol.';
+    }
+
+    return null;
+}
+
 export function AdminResourcePage() {
     const { section = '' } = useParams();
     const resource = adminResources.find((item) => item.key === section);
@@ -123,6 +141,7 @@ function ResourceTable({ resource }: { resource: AdminResource }) {
     const [layoutCapacityValid, setLayoutCapacityValid] = useState(false);
     const [posterFile, setPosterFile] = useState<File | null>(null);
     const [posterPreview, setPosterPreview] = useState('');
+    const dialogTriggerRef = useRef<HTMLButtonElement | null>(null);
 
     const loadRows = useCallback(async () => {
         setLoading(true);
@@ -178,7 +197,8 @@ function ResourceTable({ resource }: { resource: AdminResource }) {
         });
     }, [resource.columns, rows, search, sortDirection, sortField]);
 
-    function openCreateForm() {
+    function openCreateForm(event: MouseEvent<HTMLButtonElement>) {
+        dialogTriggerRef.current = event.currentTarget;
         setEditing(null);
         setFormValues(initialFormValues(resource));
         setLayoutCapacityValid(false);
@@ -188,7 +208,8 @@ function ResourceTable({ resource }: { resource: AdminResource }) {
         setFormOpen(true);
     }
 
-    function openEditForm(record: AdminRecord) {
+    function openEditForm(record: AdminRecord, event: MouseEvent<HTMLButtonElement>) {
+        dialogTriggerRef.current = event.currentTarget;
         setEditing(record);
         setFormValues(initialFormValues(resource, record));
         setPosterFile(null);
@@ -219,6 +240,22 @@ function ResourceTable({ resource }: { resource: AdminResource }) {
             ));
             setFormError('Complete the highlighted required fields.');
             return;
+        }
+        if (resource.key === 'users' || resource.key === 'staff') {
+            const password = formValues.password ?? '';
+            if (password) {
+                const passwordError = getPasswordValidationError(password);
+                if (passwordError) {
+                    setFieldErrors({ password: passwordError });
+                    setFormError('Please correct the highlighted fields before saving.');
+                    return;
+                }
+                if (password !== (formValues.password_confirmation ?? '')) {
+                    setFieldErrors({ password_confirmation: 'Passwords do not match.' });
+                    setFormError('Please correct the highlighted fields before saving.');
+                    return;
+                }
+            }
         }
         if (resource.key === 'seating-layouts' && !editing && !layoutCapacityValid) {
             setFormError('Check the auditorium status and seat count before saving this layout.');
@@ -292,7 +329,7 @@ function ResourceTable({ resource }: { resource: AdminResource }) {
                 && (resource.key === 'users' || resource.key === 'staff');
             setNotice({
                 message: requiresEmailVerification
-                    ? 'User created as Inactive. A 6-digit verification code has been sent to their email.'
+                    ? 'User created successfully. The account is inactive until email verification; a 6-digit code has been sent.'
                     : response.data.message ?? `${resource.title} saved.`,
                 severity: 'success',
                 ...(requiresEmailVerification && formValues.email
@@ -409,7 +446,7 @@ function ResourceTable({ resource }: { resource: AdminResource }) {
                                         ))}
                                         <TableCell align="right">
                                             <Tooltip title="Edit record">
-                                                <IconButton aria-label={`Edit ${resource.title} ${displayValue(row[resource.primaryKey])}`} onClick={() => openEditForm(row)}>
+                                                <IconButton aria-label={`Edit ${resource.title} ${displayValue(row[resource.primaryKey])}`} onClick={(event) => openEditForm(row, event)}>
                                                     <EditOutlinedIcon fontSize="small" />
                                                 </IconButton>
                                             </Tooltip>
@@ -445,7 +482,20 @@ function ResourceTable({ resource }: { resource: AdminResource }) {
                 )}
             </Paper>
 
-            <Dialog open={formOpen} onClose={() => !saving && setFormOpen(false)} fullWidth maxWidth="sm">
+            <Dialog
+                open={formOpen}
+                onClose={() => !saving && setFormOpen(false)}
+                onTransitionExited={() => {
+                    window.requestAnimationFrame(() => {
+                        if (!formOpen) {
+                            dialogTriggerRef.current?.focus();
+                        }
+                    });
+                }}
+                disableRestoreFocus
+                fullWidth
+                maxWidth="sm"
+            >
                 <Box component="form" noValidate onSubmit={submitForm}>
                     <DialogTitle>{editing ? `Edit ${resource.title}` : `Add ${resource.title}`}</DialogTitle>
                     <DialogContent className="admin-form-fields">

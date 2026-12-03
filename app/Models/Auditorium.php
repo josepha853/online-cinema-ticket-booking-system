@@ -63,12 +63,19 @@ class Auditorium extends Model
 
     public function hasActiveShows(): bool
     {
-        $today = now()->toDateString();
-        $time = now()->format('H:i:s');
+        return $this->activeShows()->exists();
+    }
+
+    public function activeShows(): HasMany
+    {
+        $now = now();
+        $today = $now->toDateString();
+        $time = $now->format('H:i:s');
+        $yesterday = $now->copy()->subDay()->toDateString();
 
         return $this->shows()
             ->where('status', 'scheduled')
-            ->where(function ($query) use ($today, $time): void {
+            ->where(function ($query) use ($today, $time, $yesterday): void {
                 $query->whereDate('show_date', '>', $today)
                     ->orWhere(fn ($query) => $query
                         ->whereDate('show_date', $today)
@@ -76,10 +83,9 @@ class Auditorium extends Model
                             ->where('end_time', '>', $time)
                             ->orWhereColumn('end_time', '<=', 'start_time')))
                     ->orWhere(fn ($query) => $query
-                        ->whereDate('show_date', now()->subDay()->toDateString())
+                        ->whereDate('show_date', $yesterday)
                         ->whereColumn('end_time', '<=', 'start_time')
                         ->where('end_time', '>', $time));
-            })
-            ->exists();
+            });
     }
 }

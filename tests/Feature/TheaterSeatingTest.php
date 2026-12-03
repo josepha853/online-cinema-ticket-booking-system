@@ -9,6 +9,7 @@ use App\Models\Show;
 use App\Models\ShowSeat;
 use App\Models\Theater;
 use App\Models\User;
+use App\Services\ShowSeatInventory;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
@@ -267,6 +268,67 @@ class TheaterSeatingTest extends TestCase
         $this->patchJson("/api/v1/admin/seats/{$seat->getKey()}", [
             'seat_type' => 'vip',
         ])->assertStatus(409);
+    }
+
+    public function test_adding_a_seat_during_an_active_show_expands_and_syncs_inventory(): void
+    {
+        $this->seed();
+        Sanctum::actingAs(User::factory()->create(['role' => 'admin']));
+        $auditorium = Auditorium::query()->get()->first(
+            fn (Auditorium $item): bool => $item->hasActiveShows()
+        );
+        $this->assertNotNull($auditorium);
+
+        $show = $auditorium->activeShows()->firstOrFail();
+        $oldLayout = $auditorium->activeLayout()->firstOrFail();
+        app(ShowSeatInventory::class)->initialize($show);
+
+        $bookedSeat = $auditorium->operationalSeats()->firstOrFail();
+        $bookedShowSeat = ShowSeat::query()
+            ->where('show_id', $show->getKey())
+            ->where('seat_id', $bookedSeat->getKey())
+            ->firstOrFail();
+        $bookedShowSeat->update(['status' => 'booked']);
+
+        $newSeatId = $this->postJson('/api/v1/admin/seats', [
+            'aud_id' => $auditorium->getKey(),
+            'row_label' => 'A',
+            'seat_number' => 20,
+            'seat_type' => 'standard',
+            'status' => 'active',
+        ])->assertCreated()
+            ->assertJsonPath('message', 'Seat created; auditorium capacity and seating layout expanded, and active show inventories synchronized.')
+            ->json('data.seat_id');
+
+        $this->assertDatabaseHas('auditoriums', [
+            'aud_id' => $auditorium->getKey(),
+            'capacity' => $auditorium->capacity + 1,
+        ]);
+        $this->assertDatabaseHas('seating_layouts', [
+            'layout_id' => $oldLayout->getKey(),
+            'status' => 'inactive',
+        ]);
+        $newLayout = $auditorium->activeLayout()->firstOrFail();
+        $this->assertSame($oldLayout->version + 1, $newLayout->version);
+        $this->assertContains(20, $newLayout->layout_data['rows'][0]['seats']);
+        $this->assertDatabaseHas('show_seats', [
+            'show_id' => $show->getKey(),
+            'seat_id' => $newSeatId,
+            'status' => 'available',
+        ]);
+        $this->assertSame('booked', $bookedShowSeat->fresh()->status);
+
+        $newShowId = $this->postJson('/api/v1/admin/shows', [
+            'movie_id' => $show->movie_id,
+            'aud_id' => $auditorium->getKey(),
+            'show_type' => '2D',
+            'show_date' => now()->addYear()->toDateString(),
+            'start_time' => '17:00:00',
+            'language' => 'English',
+        ])->assertCreated()
+            ->json('data.show_id');
+
+        $this->assertSame(41, ShowSeat::query()->where('show_id', $newShowId)->count());
     }
 
     public function test_replacing_a_historical_seat_preserves_old_show_inventory(): void

@@ -1,8 +1,11 @@
 import { Outlet } from 'react-router-dom';
 import { Box, Container, Typography } from '@mui/material';
 import { Navbar } from '../components/Navbar';
+import { useLanguage } from '../hooks/useLanguage';
 
 export function PublicLayout() {
+    const { t } = useLanguage();
+
     return (
         <Box className="app-shell">
             <Navbar />
@@ -15,10 +18,10 @@ export function PublicLayout() {
                         CinemaBookingSystem
                     </Typography>
                     <Typography variant="body2" color="text.secondary">
-                        Your next great movie night starts here.
+                        {t('Your next great movie night starts here.')}
                     </Typography>
                     <Typography variant="caption" color="text.secondary">
-                        © {new Date().getFullYear()} Online Cinema Ticket Booking &amp; Management System
+                        © {new Date().getFullYear()} {t('Online Ticket Booking & Management')}
                     </Typography>
                 </Container>
             </Box>

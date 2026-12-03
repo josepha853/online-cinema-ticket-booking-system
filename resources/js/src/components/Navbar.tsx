@@ -72,6 +72,7 @@ import CheckRoundedIcon from '@mui/icons-material/CheckRounded';
 // Hooks & Services
 import { useAuth } from '../hooks/useAuth';
 import { useColorMode } from '../hooks/useColorMode';
+import { useLanguage } from '../hooks/useLanguage';
 import projectLogo from '../assets/logo.png';
 import {
     getCustomerNotifications,
@@ -95,7 +96,6 @@ export const CITIES = [
 // Supported languages
 export const LANGUAGES = [
     { code: 'EN', label: 'English', flag: '🇬🇧' },
-    { code: 'RW', label: 'Kinyarwanda', flag: '🇷🇼' },
     { code: 'FR', label: 'Français', flag: '🇫🇷' },
 ] as const;
 
@@ -171,8 +171,6 @@ export const CINEMA_THEATERS = [
     },
 ];
 
-export type SupportedLanguage = (typeof LANGUAGES)[number]['code'];
-
 export interface NavbarProps {
     className?: string;
 }
@@ -180,6 +178,7 @@ export interface NavbarProps {
 export function Navbar({ className = '' }: NavbarProps) {
     const { user, signOut } = useAuth();
     const { mode, toggleColorMode } = useColorMode();
+    const { language, setLanguage, t } = useLanguage();
     const location = useLocation();
     const navigate = useNavigate();
     const [searchParams, setSearchParams] = useSearchParams();
@@ -206,17 +205,6 @@ export function Navbar({ className = '' }: NavbarProps) {
         setSearchQuery(searchParams.get('q') || '');
         setSelectedCity(searchParams.get('city') || 'all');
     }, [searchParams]);
-
-    // Language state
-    const [language, setLanguage] = useState<SupportedLanguage>(() => {
-        const saved = window.localStorage.getItem('cinema_language') as SupportedLanguage | null;
-        return saved && LANGUAGES.some((l) => l.code === saved) ? saved : 'EN';
-    });
-
-    const handleLanguageChange = (lang: SupportedLanguage) => {
-        setLanguage(lang);
-        window.localStorage.setItem('cinema_language', lang);
-    };
 
     // User Profile Menu anchor
     const [profileAnchorEl, setProfileAnchorEl] = useState<null | HTMLElement>(null);
@@ -544,7 +532,7 @@ export function Navbar({ className = '' }: NavbarProps) {
                                             color: 'primary.main',
                                         }}
                                     >
-                                        Online Ticket Booking &amp; Management
+                                        {t('Online Ticket Booking & Management')}
                                     </Typography>
                                 </Box>
                             </Link>
@@ -553,7 +541,7 @@ export function Navbar({ className = '' }: NavbarProps) {
                             {!isMobile && (
                                 <Box
                                     component="nav"
-                                    aria-label="Main Navigation"
+                                    aria-label={t('Main Navigation')}
                                     sx={{
                                         display: 'flex',
                                         alignItems: 'center',
@@ -588,7 +576,7 @@ export function Navbar({ className = '' }: NavbarProps) {
                                                     },
                                                 }}
                                             >
-                                                {link.label}
+                                                {t(link.label)}
                                             </Button>
                                         );
                                     })}
@@ -633,7 +621,7 @@ export function Navbar({ className = '' }: NavbarProps) {
                                                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, fontSize: '12.5px', fontWeight: 600 }}>
                                                     <PlaceRoundedIcon sx={{ fontSize: 16, color: 'primary.main' }} />
                                                     <Typography sx={{ fontSize: '12.5px', fontWeight: 600 }} noWrap>
-                                                        {found ? found.label : 'All Cities'}
+                                                        {t(found ? found.label : 'All Cities')}
                                                     </Typography>
                                                 </Box>
                                             );
@@ -652,7 +640,7 @@ export function Navbar({ className = '' }: NavbarProps) {
                                     >
                                         {CITIES.map((city) => (
                                             <MenuItem key={city.value} value={city.value} sx={{ fontSize: '13px' }}>
-                                                {city.label}
+                                                {t(city.label)}
                                             </MenuItem>
                                         ))}
                                     </Select>
@@ -664,7 +652,7 @@ export function Navbar({ className = '' }: NavbarProps) {
                                 <OutlinedInput
                                     value={searchQuery}
                                     onChange={(e) => setSearchQuery(e.target.value)}
-                                    placeholder="Search movies, genres, theaters..."
+                                    placeholder={t('Search movies, genres, theaters...')}
                                     size="small"
                                     sx={{
                                         flex: 1,
@@ -687,7 +675,7 @@ export function Navbar({ className = '' }: NavbarProps) {
                                                             setSearchParams(nextParams);
                                                         }
                                                     }}
-                                                    aria-label="Clear search"
+                                                    aria-label={t('Clear search')}
                                                     sx={{ p: 0.5 }}
                                                 >
                                                     <ClearRoundedIcon sx={{ fontSize: 16 }} />
@@ -697,7 +685,7 @@ export function Navbar({ className = '' }: NavbarProps) {
                                                 type="submit"
                                                 size="small"
                                                 color="primary"
-                                                aria-label="Perform search"
+                                                aria-label={t('Search')}
                                                 sx={{ p: 0.5 }}
                                             >
                                                 <SearchRoundedIcon sx={{ fontSize: 19 }} />
@@ -711,12 +699,12 @@ export function Navbar({ className = '' }: NavbarProps) {
                         {/* ================= RIGHT: Controls, Alerts & Auth ================= */}
                         <Box sx={{ display: 'flex', alignItems: 'center', gap: { xs: 0.75, sm: 1.25 } }}>
                             {/* Dark / Light Mode Toggle */}
-                            <Tooltip title={mode === 'dark' ? 'Switch to Light mode' : 'Switch to Dark mode'}>
+                            <Tooltip title={t(mode === 'dark' ? 'Switch to Light mode' : 'Switch to Dark mode')}>
                                 <IconButton
                                     onClick={toggleColorMode}
                                     color="inherit"
                                     size="small"
-                                    aria-label="Toggle color mode"
+                                    aria-label={t('Toggle color mode')}
                                     sx={{
                                         border: '1px solid',
                                         borderColor: mode === 'dark' ? 'rgba(255, 255, 255, 0.12)' : 'rgba(0, 0, 0, 0.12)',
@@ -741,7 +729,7 @@ export function Navbar({ className = '' }: NavbarProps) {
                             <FormControl size="small" variant="standard">
                                 <Select
                                     value={language}
-                                    onChange={(e) => handleLanguageChange(e.target.value as SupportedLanguage)}
+                                    onChange={(e) => setLanguage(e.target.value as (typeof LANGUAGES)[number]['code'])}
                                     disableUnderline
                                     renderValue={(code) => {
                                         const item = LANGUAGES.find((l) => l.code === code);
@@ -791,12 +779,12 @@ export function Navbar({ className = '' }: NavbarProps) {
                             {user ? (
                                 <>
                                     {/* Notification Bell */}
-                                    <Tooltip title="Notifications">
+                                    <Tooltip title={t('Notifications')}>
                                         <IconButton
                                             onClick={(e) => setNotifAnchorEl(e.currentTarget)}
                                             size="small"
                                             color="inherit"
-                                            aria-label="View notifications"
+                                            aria-label={t('View notifications')}
                                             sx={{
                                                 border: '1px solid',
                                                 borderColor: mode === 'dark' ? 'rgba(255, 255, 255, 0.12)' : 'rgba(0, 0, 0, 0.12)',
@@ -833,7 +821,7 @@ export function Navbar({ className = '' }: NavbarProps) {
                                     >
                                         <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', pb: 1 }}>
                                             <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
-                                                Notifications
+                                                {t('Notifications')}
                                             </Typography>
                                             {unreadCount > 0 && (
                                                 <Button
@@ -841,7 +829,7 @@ export function Navbar({ className = '' }: NavbarProps) {
                                                     onClick={handleMarkAllRead}
                                                     sx={{ fontSize: '11px', p: '2px 6px' }}
                                                 >
-                                                    Mark all read
+                                                    {t('Mark all read')}
                                                 </Button>
                                             )}
                                         </Box>
@@ -849,7 +837,7 @@ export function Navbar({ className = '' }: NavbarProps) {
                                         {notifications.length === 0 ? (
                                             <Box sx={{ py: 3, textAlign: 'center' }}>
                                                 <Typography variant="body2" color="text.secondary">
-                                                    No notifications at this time
+                                                    {t('No notifications at this time')}
                                                 </Typography>
                                             </Box>
                                         ) : (
@@ -900,14 +888,14 @@ export function Navbar({ className = '' }: NavbarProps) {
                                             onClick={() => setNotifAnchorEl(null)}
                                             sx={{ fontSize: '12px' }}
                                         >
-                                            View all notifications
+                                            {t('View all notifications')}
                                         </Button>
                                     </Popover>
 
                                     {/* Customer Quick Wallet & Loyalty Chip (Desktop) */}
                                     {!isMobile && user.role === 'customer' && (
                                         <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
-                                            <Tooltip title="Wallet balance - Click to view">
+                                            <Tooltip title={t('Wallet balance - Click to view')}>
                                                 <Chip
                                                     icon={<AccountBalanceWalletRoundedIcon sx={{ fontSize: '15px !important', color: 'primary.main' }} />}
                                                     label={`${Number(wallet?.balance || 0).toLocaleString()} ${wallet?.currency || 'RWF'}`}
@@ -927,7 +915,7 @@ export function Navbar({ className = '' }: NavbarProps) {
                                                 />
                                             </Tooltip>
 
-                                            <Tooltip title="Loyalty Points - Click to view">
+                                            <Tooltip title={t('Loyalty Points - Click to view')}>
                                                 <Chip
                                                     icon={<StarsRoundedIcon sx={{ fontSize: '15px !important', color: '#ffb300' }} />}
                                                     label={`${loyalty?.points_balance || 0} pts`}
@@ -954,7 +942,7 @@ export function Navbar({ className = '' }: NavbarProps) {
                                         onClick={(e) => setProfileAnchorEl(e.currentTarget)}
                                         color="inherit"
                                         size="small"
-                                        aria-label="User account menu"
+                                        aria-label={t('User account menu')}
                                         endIcon={<ExpandMoreRoundedIcon sx={{ fontSize: '18px !important' }} />}
                                         sx={{
                                             p: '4px 8px',
@@ -1037,7 +1025,7 @@ export function Navbar({ className = '' }: NavbarProps) {
                                             sx={{ gap: 1.5, py: 1, borderRadius: '8px', fontSize: '13px' }}
                                         >
                                             <PersonRoundedIcon fontSize="small" sx={{ color: 'text.secondary' }} />
-                                            <span>My Profile</span>
+                                            <span>{t('My Profile')}</span>
                                         </MenuItem>
 
                                         {/* Menu Action: Wallet & Loyalty */}
@@ -1048,7 +1036,7 @@ export function Navbar({ className = '' }: NavbarProps) {
                                             sx={{ gap: 1.5, py: 1, borderRadius: '8px', fontSize: '13px' }}
                                         >
                                             <AccountBalanceWalletRoundedIcon fontSize="small" sx={{ color: 'text.secondary' }} />
-                                            <span>Wallet &amp; Loyalty</span>
+                                            <span>{t('Wallet & Loyalty')}</span>
                                         </MenuItem>
 
                                         {/* Menu Action: Update Password */}
@@ -1059,7 +1047,7 @@ export function Navbar({ className = '' }: NavbarProps) {
                                             sx={{ gap: 1.5, py: 1, borderRadius: '8px', fontSize: '13px' }}
                                         >
                                             <LockResetRoundedIcon fontSize="small" sx={{ color: 'text.secondary' }} />
-                                            <span>Update Password</span>
+                                            <span>{t('Update Password')}</span>
                                         </MenuItem>
 
                                         <Divider sx={{ my: 0.5 }} />
@@ -1080,7 +1068,7 @@ export function Navbar({ className = '' }: NavbarProps) {
                                             }}
                                         >
                                             <LogoutRoundedIcon fontSize="small" />
-                                            <span>Logout</span>
+                                            <span>{t('Logout')}</span>
                                         </MenuItem>
                                     </Menu>
                                 </>
@@ -1098,7 +1086,7 @@ export function Navbar({ className = '' }: NavbarProps) {
                                             px: { xs: 1.25, sm: 2 },
                                         }}
                                     >
-                                        Login
+                                        {t('Login')}
                                     </Button>
                                     <Button
                                         component={Link}
@@ -1116,7 +1104,7 @@ export function Navbar({ className = '' }: NavbarProps) {
                                             },
                                         }}
                                     >
-                                        Register
+                                        {t('Register')}
                                     </Button>
                                 </Stack>
                             )}
@@ -1127,7 +1115,7 @@ export function Navbar({ className = '' }: NavbarProps) {
                                     onClick={() => setDrawerOpen(true)}
                                     size="small"
                                     color="inherit"
-                                    aria-label="Open mobile menu"
+                                    aria-label={t('Open mobile menu')}
                                     sx={{
                                         border: '1px solid',
                                         borderColor: mode === 'dark' ? 'rgba(255, 255, 255, 0.12)' : 'rgba(0, 0, 0, 0.12)',
@@ -1176,14 +1164,14 @@ export function Navbar({ className = '' }: NavbarProps) {
                                     CinemaBooking
                                 </Typography>
                                 <Typography variant="caption" sx={{ fontSize: '9px', color: 'primary.main', fontWeight: 700 }}>
-                                    Navigation Menu
+                                    {t('Navigation Menu')}
                                 </Typography>
                             </Box>
                         </Box>
                         <IconButton
                             size="small"
                             onClick={() => setDrawerOpen(false)}
-                            aria-label="Close menu"
+                            aria-label={t('Close menu')}
                             sx={{
                                 border: '1px solid',
                                 borderColor: mode === 'dark' ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.1)',
@@ -1198,13 +1186,13 @@ export function Navbar({ className = '' }: NavbarProps) {
                     {/* Mobile Quick Search & City Selection */}
                     <Box component="form" onSubmit={handleSearchSubmit} sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
                         <Typography variant="caption" sx={{ fontWeight: 700, color: 'text.secondary', textTransform: 'uppercase', letterSpacing: 0.5 }}>
-                            Search &amp; Location
+                            {t('Search & Location')}
                         </Typography>
 
                         <OutlinedInput
                             value={searchQuery}
                             onChange={(e) => setSearchQuery(e.target.value)}
-                            placeholder="Search movies & shows..."
+                            placeholder={t('Search movies & shows...')}
                             size="small"
                             fullWidth
                             sx={{ fontSize: '13px', borderRadius: '10px' }}
@@ -1228,7 +1216,7 @@ export function Navbar({ className = '' }: NavbarProps) {
                             >
                                 {CITIES.map((city) => (
                                     <MenuItem key={city.value} value={city.value} sx={{ fontSize: '13px' }}>
-                                        {city.label}
+                                        {t(city.label)}
                                     </MenuItem>
                                 ))}
                             </Select>
@@ -1242,7 +1230,7 @@ export function Navbar({ className = '' }: NavbarProps) {
                             fullWidth
                             sx={{ fontWeight: 700, fontSize: '13px', py: 0.8 }}
                         >
-                            Apply Filter
+                            {t('Apply Filter')}
                         </Button>
                     </Box>
 
@@ -1261,7 +1249,7 @@ export function Navbar({ className = '' }: NavbarProps) {
                                 mb: 1,
                             }}
                         >
-                            {user ? `${user.role.replace(/_/g, ' ')} Navigation` : 'Explore'}
+                            {user ? `${user.role.replace(/_/g, ' ')} ${t('Navigation Menu')}` : t('Explore')}
                         </Typography>
 
                         <List disablePadding sx={{ display: 'flex', flexDirection: 'column', gap: 0.5 }}>
@@ -1289,7 +1277,7 @@ export function Navbar({ className = '' }: NavbarProps) {
                                             {link.icon}
                                         </ListItemIcon>
                                         <ListItemText
-                                            primary={link.label}
+                                            primary={t(link.label)}
                                             primaryTypographyProps={{
                                                 fontSize: '13.5px',
                                                 fontWeight: active ? 700 : 500,
@@ -1363,7 +1351,7 @@ export function Navbar({ className = '' }: NavbarProps) {
                                         fullWidth
                                         sx={{ fontSize: '12px' }}
                                     >
-                                        Profile
+                                        {t('My Profile')}
                                     </Button>
                                     <Button
                                         onClick={handleLogout}
@@ -1374,7 +1362,7 @@ export function Navbar({ className = '' }: NavbarProps) {
                                         startIcon={<LogoutRoundedIcon />}
                                         sx={{ fontSize: '12px' }}
                                     >
-                                        Logout
+                                        {t('Logout')}
                                     </Button>
                                 </Stack>
                             </>
@@ -1388,7 +1376,7 @@ export function Navbar({ className = '' }: NavbarProps) {
                                     fullWidth
                                     sx={{ fontWeight: 700 }}
                                 >
-                                    Login
+                                    {t('Login')}
                                 </Button>
                                 <Button
                                     component={Link}
@@ -1399,7 +1387,7 @@ export function Navbar({ className = '' }: NavbarProps) {
                                     fullWidth
                                     sx={{ fontWeight: 800 }}
                                 >
-                                    Create Account
+                                    {t('Create an account')}
                                 </Button>
                             </Stack>
                         )}
@@ -1441,14 +1429,14 @@ export function Navbar({ className = '' }: NavbarProps) {
                         </Box>
                         <Box>
                             <Typography variant="h6" sx={{ fontWeight: 800, lineHeight: 1.2 }}>
-                                Cinema Promotions &amp; Special Offers
+                                {t('Cinema Promotions & Special Offers')}
                             </Typography>
                             <Typography variant="caption" color="text.secondary">
-                                Copy coupon codes below and apply them during booking checkout to save!
+                                {t('Copy coupon codes below and apply them during booking checkout to save!')}
                             </Typography>
                         </Box>
                     </Box>
-                    <IconButton size="small" onClick={() => setPromotionsOpen(false)} aria-label="Close dialog">
+                    <IconButton size="small" onClick={() => setPromotionsOpen(false)} aria-label={t('Close dialog')}>
                         <CloseRoundedIcon />
                     </IconButton>
                 </DialogTitle>
@@ -1481,7 +1469,7 @@ export function Navbar({ className = '' }: NavbarProps) {
                                 <Box sx={{ mb: 1.5 }}>
                                     <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 1 }}>
                                         <Chip
-                                            label={promo.badge}
+                                            label={t(promo.badge)}
                                             size="small"
                                             sx={{
                                                 fontSize: '11px',
@@ -1497,16 +1485,16 @@ export function Navbar({ className = '' }: NavbarProps) {
                                         </Typography>
                                     </Box>
                                     <Typography variant="subtitle2" sx={{ fontWeight: 800, mb: 0.5 }}>
-                                        {promo.title}
+                                        {t(promo.title)}
                                     </Typography>
                                     <Typography variant="body2" color="text.secondary" sx={{ fontSize: '12.5px', lineHeight: 1.4 }}>
-                                        {promo.description}
+                                        {t(promo.description)}
                                     </Typography>
                                 </Box>
 
                                 <Box sx={{ pt: 1, borderTop: '1px dashed', borderColor: 'divider' }}>
                                     <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 1, fontSize: '11px' }}>
-                                        {promo.validUntil}
+                                        {t(promo.validUntil)}
                                     </Typography>
 
                                     <Box
@@ -1547,7 +1535,7 @@ export function Navbar({ className = '' }: NavbarProps) {
                                                 minWidth: 80,
                                             }}
                                         >
-                                            {copiedCode === promo.code ? 'Copied' : 'Copy'}
+                                            {t(copiedCode === promo.code ? 'Copied' : 'Copy')}
                                         </Button>
                                     </Box>
                                 </Box>
@@ -1620,7 +1608,7 @@ export function Navbar({ className = '' }: NavbarProps) {
                             </Typography>
                         </Box>
                     </Box>
-                    <IconButton size="small" onClick={() => setTheatersOpen(false)} aria-label="Close dialog">
+                    <IconButton size="small" onClick={() => setTheatersOpen(false)} aria-label={t('Close dialog')}>
                         <CloseRoundedIcon />
                     </IconButton>
                 </DialogTitle>
@@ -1664,17 +1652,17 @@ export function Navbar({ className = '' }: NavbarProps) {
                                     </Box>
 
                                     <Typography variant="body2" color="text.secondary" sx={{ fontSize: '12.5px', mb: 1 }}>
-                                        📍 {theater.address}
+                                        📍 {t(theater.address)}
                                     </Typography>
                                     <Typography variant="caption" sx={{ fontWeight: 600, display: 'block', mb: 1 }}>
-                                        🎬 {theater.screens}
+                                        🎬 {t(theater.screens)}
                                     </Typography>
 
                                     <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5 }}>
                                         {theater.features.map((feat) => (
                                             <Chip
                                                 key={feat}
-                                                label={feat}
+                                                label={t(feat)}
                                                 size="small"
                                                 sx={{
                                                     fontSize: '10px',
@@ -1696,7 +1684,7 @@ export function Navbar({ className = '' }: NavbarProps) {
                                     }}
                                     sx={{ fontWeight: 700, fontSize: '12px', mt: 1 }}
                                 >
-                                    View Shows in {theater.city}
+                                    {t('View Shows in')} {theater.city}
                                 </Button>
                             </Paper>
                         ))}
@@ -1705,7 +1693,7 @@ export function Navbar({ className = '' }: NavbarProps) {
 
                 <DialogActions sx={{ p: 2 }}>
                     <Button onClick={() => setTheatersOpen(false)} color="inherit">
-                        Close
+                        {t('Close')}
                     </Button>
                 </DialogActions>
             </Dialog>
@@ -1723,7 +1711,7 @@ export function Navbar({ className = '' }: NavbarProps) {
                     variant="filled"
                     sx={{ width: '100%', fontWeight: 700, borderRadius: '10px' }}
                 >
-                    Promo code &quot;{copiedCode}&quot; copied to clipboard! Paste it during checkout.
+                    {t('Promo code copied to clipboard! Paste it during checkout.')}
                 </Alert>
             </Snackbar>
         </>

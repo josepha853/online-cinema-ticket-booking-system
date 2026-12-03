@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Api;
 use App\Http\Requests\Api\SeatRequest;
 use App\Models\Auditorium;
 use App\Models\Seat;
+use App\Models\SeatingLayout;
+use App\Services\ShowSeatInventory;
 use App\Support\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -23,10 +25,10 @@ class SeatController extends CatalogController
         return ApiResponse::success($seat, 'Seat retrieved.');
     }
 
-    public function store(SeatRequest $request): JsonResponse
+    public function store(SeatRequest $request, ShowSeatInventory $showSeatInventory): JsonResponse
     {
         $data = $request->validated();
-        $seat = DB::transaction(function () use ($data) {
+        $result = DB::transaction(function () use ($data, $showSeatInventory): array {
             $auditorium = Auditorium::query()
                 ->whereKey($data['aud_id'])
                 ->lockForUpdate()
@@ -38,24 +40,139 @@ class SeatController extends CatalogController
                 ]);
             }
 
-            if ($auditorium->hasActiveShows()) {
-                return null;
+            $activeShows = $auditorium->activeShows()->get();
+            if ($activeShows->isEmpty()) {
+                if ($auditorium->operationalSeats()->count() >= $auditorium->capacity) {
+                    throw ValidationException::withMessages([
+                        'aud_id' => ['The auditorium has reached its configured capacity.'],
+                    ]);
+                }
+
+                return [
+                    'seat' => Seat::create($data),
+                    'expanded' => false,
+                    'synchronized' => false,
+                ];
             }
 
-            if ($auditorium->operationalSeats()->count() >= $auditorium->capacity) {
+            if (($data['status'] ?? 'available') === 'inactive') {
                 throw ValidationException::withMessages([
-                    'aud_id' => ['The auditorium has reached its configured capacity.'],
+                    'status' => ['A seat added during an active show must be operational.'],
                 ]);
             }
 
-            return Seat::create($data);
+            $layout = $auditorium->activeLayout()->lockForUpdate()->first();
+            if (! $layout) {
+                throw ValidationException::withMessages([
+                    'aud_id' => ['An active seating layout is required before adding seats during a show.'],
+                ]);
+            }
+
+            $layoutData = $layout->layout_data;
+            $rows = $layoutData['rows'] ?? null;
+            if (! is_array($rows)) {
+                throw ValidationException::withMessages([
+                    'aud_id' => ['The active seating layout must be repaired before adding a seat.'],
+                ]);
+            }
+
+            $positions = [];
+            $positionExists = false;
+            foreach ($rows as $row) {
+                if (! is_array($row) || ! isset($row['label'], $row['seats']) || ! is_array($row['seats'])) {
+                    throw ValidationException::withMessages([
+                        'aud_id' => ['The active seating layout must be repaired before adding a seat.'],
+                    ]);
+                }
+
+                foreach ($row['seats'] as $seatNumber) {
+                    $position = $row['label'].':'.(int) $seatNumber;
+                    if (isset($positions[$position])) {
+                        throw ValidationException::withMessages([
+                            'aud_id' => ['The active seating layout contains duplicate seat positions.'],
+                        ]);
+                    }
+                    $positions[$position] = true;
+                }
+
+                if ($row['label'] === $data['row_label']
+                    && in_array((int) $data['seat_number'], array_map('intval', $row['seats']), true)) {
+                    $positionExists = true;
+                }
+            }
+
+            $capacity = (int) $auditorium->capacity;
+            $existingSeats = $auditorium->operationalSeats()->get(['row_label', 'seat_number']);
+            if (count($positions) !== $capacity
+                || $existingSeats->count() > $capacity
+                || $existingSeats->contains(fn (Seat $seat): bool => ! isset($positions[$seat->row_label.':'.$seat->seat_number]))) {
+                throw ValidationException::withMessages([
+                    'aud_id' => ['Existing seats must match the active layout before adding another seat.'],
+                ]);
+            }
+
+            $expanded = false;
+            if (! $positionExists) {
+                if ($existingSeats->count() !== $capacity) {
+                    throw ValidationException::withMessages([
+                        'row_label' => ['Use an unused position from the active layout while the auditorium has spare capacity.'],
+                    ]);
+                }
+
+                $rowFound = false;
+                foreach ($rows as &$row) {
+                    if ($row['label'] === $data['row_label']) {
+                        $row['seats'][] = (int) $data['seat_number'];
+                        sort($row['seats'], SORT_NUMERIC);
+                        $rowFound = true;
+                        break;
+                    }
+                }
+                unset($row);
+
+                if (! $rowFound) {
+                    $rows[] = [
+                        'label' => $data['row_label'],
+                        'seats' => [(int) $data['seat_number']],
+                    ];
+                }
+
+                $layoutData['rows'] = $rows;
+                $layout->update(['status' => 'inactive']);
+                SeatingLayout::create([
+                    'aud_id' => $auditorium->getKey(),
+                    'layout_name' => $layout->layout_name,
+                    'layout_data' => $layoutData,
+                    'version' => (int) $auditorium->seatingLayouts()->max('version') + 1,
+                    'status' => 'active',
+                ]);
+                $auditorium->update(['capacity' => $capacity + 1]);
+                $expanded = true;
+            }
+
+            $seatData = $data;
+            $seatData['status'] = $data['status'] ?? 'available';
+            $seat = Seat::create($seatData);
+
+            foreach ($activeShows as $show) {
+                $showSeatInventory->initialize($show);
+            }
+            $showSeatInventory->addSeatToShows($seat, $activeShows);
+
+            return [
+                'seat' => $seat,
+                'expanded' => $expanded,
+                'synchronized' => true,
+            ];
         });
 
-        if (! $seat) {
-            return ApiResponse::error('Seats cannot be added while the auditorium has active shows.', 409);
-        }
+        $message = $result['expanded']
+            ? 'Seat created; auditorium capacity and seating layout expanded, and active show inventories synchronized.'
+            : ($result['synchronized']
+                ? 'Seat created and active show inventories synchronized.'
+                : 'Seat created.');
 
-        return $this->created($seat, 'Seat created.');
+        return $this->created($result['seat'], $message);
     }
 
     public function update(SeatRequest $request, Seat $seat): JsonResponse

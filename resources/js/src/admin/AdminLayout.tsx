@@ -27,6 +27,8 @@ import LogoutRoundedIcon from '@mui/icons-material/LogoutRounded';
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
 import { ColorModeToggle } from '../components/ColorModeToggle';
+import { LanguageSelector } from '../components/LanguageSelector';
+import { useLanguage } from '../hooks/useLanguage';
 import projectLogo from '../assets/logo.png';
 import '../../../css/admin.css';
 
@@ -70,19 +72,20 @@ const navigationGroups: { title: string; links: { label: string; path: string; i
 ];
 
 function NavigationContent({ onNavigate }: { onNavigate: () => void }) {
+    const { t } = useLanguage();
     return (
         <Box className="admin-drawer-content">
             <Link to="/admin" className="admin-brand" onClick={onNavigate}>
                 <img src={projectLogo} alt="" className="admin-brand-logo" />
                 <span className="brand-name">
                     CinemaBookingSystem
-                    <span>Admin Workspace</span>
+                    <span>{t('Admin Workspace')}</span>
                 </span>
             </Link>
-            <Typography className="admin-nav-label">ADMIN WORKSPACE</Typography>
+            <Typography className="admin-nav-label">{t('ADMIN WORKSPACE')}</Typography>
             {navigationGroups.map((group) => (
                 <Box key={group.title} className="admin-nav-group">
-                    <Typography className="admin-nav-group-title">{group.title}</Typography>
+                    <Typography className="admin-nav-group-title">{t(group.title)}</Typography>
                     <List disablePadding>
                         {group.links.map((link) => (
                             <ListItemButton
@@ -94,7 +97,7 @@ function NavigationContent({ onNavigate }: { onNavigate: () => void }) {
                                 className="admin-nav-item"
                             >
                                 <ListItemIcon>{link.icon}</ListItemIcon>
-                                <ListItemText primary={link.label} />
+                                <ListItemText primary={t(link.label)} />
                             </ListItemButton>
                         ))}
                     </List>
@@ -108,6 +111,7 @@ export function AdminLayout() {
     const [mobileOpen, setMobileOpen] = useState(false);
     const [signOutError, setSignOutError] = useState('');
     const { user, signOut } = useAuth();
+    const { t } = useLanguage();
     const navigate = useNavigate();
 
     async function handleSignOut() {
@@ -127,16 +131,17 @@ export function AdminLayout() {
                 <Toolbar className="admin-toolbar">
                     <IconButton
                         className="admin-mobile-menu"
-                        aria-label="Open admin navigation"
+                        aria-label={t('Open admin navigation')}
                         onClick={() => setMobileOpen(true)}
                     >
                         <MenuRoundedIcon />
                     </IconButton>
                     <Box className="admin-topbar-spacer" />
+                    <LanguageSelector />
                     <ColorModeToggle />
                     <Typography className="admin-user-name">{user?.name}</Typography>
                     <Button startIcon={<LogoutRoundedIcon />} onClick={handleSignOut} color="inherit">
-                        Sign out
+                        {t('Sign out')}
                     </Button>
                 </Toolbar>
             </AppBar>
@@ -161,7 +166,7 @@ export function AdminLayout() {
 
             <Box component="main" className="admin-main">
                 <Toolbar className="admin-main-offset" />
-                {signOutError && <Box className="admin-signout-message">{signOutError}</Box>}
+                {signOutError && <Box className="admin-signout-message">{t(signOutError)}</Box>}
                 <Outlet />
             </Box>
         </Box>

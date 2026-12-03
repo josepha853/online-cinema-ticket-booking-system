@@ -11,7 +11,7 @@
 
 The customer-facing frontend is a React and TypeScript single-page application served by Laravel through Vite. It currently includes responsive movie discovery, catalog filters and pagination, customer registration/sign-in, and protected account access. The catalog reads from `GET /api/v1/catalog/movies`; sign-in and registration use the Sanctum bearer-token API.
 
-Install the JavaScript dependencies with `npm install`. Run the app locally with `npm run dev` alongside Laravel (`php artisan serve`), or create production assets with `npm run build`. Set `VITE_API_BASE_URL` when the API is hosted at a different base path; it defaults to `/api/v1`. Run `php artisan storage:link` once so uploaded movie posters in the public disk are available under `/storage`.
+Install the JavaScript dependencies with `npm install`. For local development, run `php artisan serve` and `npm run dev` in separate terminals, then open the Laravel URL (by default `http://127.0.0.1:8000`). Vite's default URL (`http://127.0.0.1:5173`) only serves frontend assets for Laravel and is not the app page. For production assets, run `npm run build`. Set `VITE_API_BASE_URL` when the API is hosted at a different base path; it defaults to `/api/v1`. Run `php artisan storage:link` once so uploaded movie posters in the public disk are available under `/storage`.
 
 The UI is organized under `resources/js/src` into `assets`, `components`, `hooks`, `layouts`, `pages`, `services`, and `utils`. It includes seat selection, checkout, customer account features, and role-specific management screens.
 

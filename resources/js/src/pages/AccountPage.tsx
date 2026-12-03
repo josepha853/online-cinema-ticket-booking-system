@@ -40,6 +40,7 @@ import RateReviewRoundedIcon from '@mui/icons-material/RateReviewRounded';
 import PersonRoundedIcon from '@mui/icons-material/PersonRounded';
 import LogoutRoundedIcon from '@mui/icons-material/LogoutRounded';
 import { useAuth } from '../hooks/useAuth';
+import { useLanguage } from '../hooks/useLanguage';
 import { getApiErrorMessage } from '../services/api';
 import { DiscoverPage } from './DiscoverPage';
 import {
@@ -144,6 +145,7 @@ const sectionTitles: Record<CustomerSection, string> = {
 
 export function AccountPage() {
     const { user, signOut, updateUser } = useAuth();
+    const { t } = useLanguage();
     const [searchParams, setSearchParams] = useSearchParams();
     const [data, setData] = useState(emptyData);
     const [loading, setLoading] = useState(true);
@@ -324,11 +326,11 @@ export function AccountPage() {
             <Container maxWidth="md" className="account-container">
                 <Box className="account-card">
                     <Typography className="eyebrow">{user?.role?.replace('_', ' ') ?? 'Account'}</Typography>
-                    <Typography component="h1" className="auth-title">Welcome, {user?.name}</Typography>
+                    <Typography component="h1" className="auth-title">{t('Welcome')}, {user?.name}</Typography>
                     <Typography className="auth-description">{user?.email}</Typography>
                     {signOutError && <Alert severity="error" className="auth-alert">{signOutError}</Alert>}
                     <Button variant="outlined" onClick={handleSignOut} startIcon={<LogoutRoundedIcon />}>
-                        Sign out
+                        {t('Sign out')}
                     </Button>
                 </Box>
             </Container>
@@ -339,21 +341,21 @@ export function AccountPage() {
         <Container maxWidth="xl" className="customer-dashboard">
             <Box className="customer-dashboard-heading">
                 <Box>
-                    <Typography className="eyebrow">CUSTOMER DASHBOARD</Typography>
+                    <Typography className="eyebrow">{t('CUSTOMER DASHBOARD')}</Typography>
                     <Typography component="h1" className="section-title">
-                        {section === 'overview' ? `Welcome, ${user.name}` : sectionTitles[section]}
+                        {section === 'overview' ? `${t('Welcome')}, ${user.name}` : t(sectionTitles[section])}
                     </Typography>
                 </Box>
                 {section !== 'browse' && (
                     <Button onClick={() => selectSection('browse')} variant="contained" startIcon={<LocalMoviesRoundedIcon />}>
-                        Browse Movies
+                        {t('Browse Movies')}
                     </Button>
                 )}
             </Box>
 
             <Box className="customer-dashboard-layout">
-                <Box component="nav" className="customer-sidebar" aria-label="Customer dashboard">
-                    <Typography className="customer-sidebar-label">YOUR ACCOUNT</Typography>
+                <Box component="nav" className="customer-sidebar" aria-label={t('Customer dashboard')}>
+                    <Typography className="customer-sidebar-label">{t('YOUR ACCOUNT')}</Typography>
                     {navigation.map((item) => (
                         <Button
                             key={item.id}
@@ -362,7 +364,7 @@ export function AccountPage() {
                             startIcon={item.icon}
                             aria-current={section === item.id ? 'page' : undefined}
                         >
-                            <span>{item.label}</span>
+                            <span>{t(item.label)}</span>
                             {item.id === 'notifications' && unreadCount > 0 && (
                                 <span className="customer-nav-count">{unreadCount}</span>
                             )}
@@ -370,7 +372,7 @@ export function AccountPage() {
                     ))}
                     <Divider className="customer-sidebar-divider" />
                     <Button className="customer-nav-link" onClick={handleSignOut} startIcon={<LogoutRoundedIcon />}>
-                        Sign out
+                        {t('Sign out')}
                     </Button>
                 </Box>
 
@@ -379,7 +381,7 @@ export function AccountPage() {
                         <Alert
                             severity="error"
                             className="customer-alert"
-                            action={<Button color="inherit" size="small" onClick={() => void refreshData()}>Retry</Button>}
+                            action={<Button color="inherit" size="small" onClick={() => void refreshData()}>{t('Retry')}</Button>}
                         >
                             {error}
                         </Alert>
@@ -390,7 +392,7 @@ export function AccountPage() {
                         </Alert>
                     )}
                     {loading && data.bookings.length === 0 ? (
-                        <Box className="customer-loading" role="status" aria-label="Loading customer dashboard">
+                        <Box className="customer-loading" role="status" aria-label={t('Loading customer dashboard')}>
                             <CircularProgress color="primary" />
                         </Box>
                     ) : (
@@ -417,6 +419,7 @@ function OverviewSection({
     loyalty: LoyaltySummary;
     onNavigate: (section: CustomerSection) => void;
 }) {
+    const { t } = useLanguage();
     const upcoming = bookings
         .filter((booking) => booking.status === 'confirmed' && isUpcoming(booking))
         .sort((left, right) => left.show.show_date.localeCompare(right.show.show_date))[0];
@@ -426,10 +429,10 @@ function OverviewSection({
             {/* Royal Hero Banner matching uploaded design */}
             <Box className="customer-hero-banner">
                 <Typography className="customer-hero-title">
-                    Welcome back, <span>{name}!</span>
+                    {t('Welcome back')}, <span>{name}!</span>
                 </Typography>
                 <Typography className="customer-hero-sub">
-                    Manage cinema operations, check showtimes, and track your reservations.
+                    {t('Manage cinema operations, check showtimes, and track your reservations.')}
                 </Typography>
                 <Box className="customer-hero-bar" />
             </Box>
@@ -440,12 +443,12 @@ function OverviewSection({
                     <Box className="customer-summary-icon gold">
                         <ConfirmationNumberRoundedIcon />
                     </Box>
-                    <Typography className="customer-summary-label">Tickets Issued</Typography>
+                    <Typography className="customer-summary-label">{t('Tickets Issued')}</Typography>
                     <Typography className="customer-summary-value">
                         {String(tickets.length).padStart(2, '0')}
                     </Typography>
                     <Typography variant="caption" sx={{ color: '#34d399', fontWeight: 700, mt: 0.5, display: 'block' }}>
-                        ↑ +12% active
+                        {t('↑ +12% active')}
                     </Typography>
                     <svg className="customer-summary-sparkline" viewBox="0 0 100 25" preserveAspectRatio="none">
                         <path d="M0 20 Q 25 5, 50 15 T 100 10" fill="none" stroke="#10b981" strokeWidth="2.5" />
@@ -456,12 +459,12 @@ function OverviewSection({
                     <Box className="customer-summary-icon blue">
                         <EventSeatRoundedIcon />
                     </Box>
-                    <Typography className="customer-summary-label">Total Bookings</Typography>
+                    <Typography className="customer-summary-label">{t('Total Bookings')}</Typography>
                     <Typography className="customer-summary-value">
                         {String(bookings.length).padStart(2, '0')}
                     </Typography>
                     <Typography variant="caption" sx={{ color: '#38bdf8', fontWeight: 700, mt: 0.5, display: 'block' }}>
-                        ↑ +8% reservations
+                        {t('↑ +8% reservations')}
                     </Typography>
                     <svg className="customer-summary-sparkline" viewBox="0 0 100 25" preserveAspectRatio="none">
                         <path d="M0 22 Q 30 2, 60 18 T 100 8" fill="none" stroke="#38bdf8" strokeWidth="2.5" />
@@ -472,12 +475,12 @@ function OverviewSection({
                     <Box className="customer-summary-icon green">
                         <AccountBalanceWalletRoundedIcon />
                     </Box>
-                    <Typography className="customer-summary-label">Wallet Balance</Typography>
+                    <Typography className="customer-summary-label">{t('Wallet Balance')}</Typography>
                     <Typography className="customer-summary-value" sx={{ fontSize: '1.75rem !important' }}>
                         {formatMoney(wallet.balance, wallet.currency)}
                     </Typography>
                     <Typography variant="caption" sx={{ color: '#f5b942', fontWeight: 700, mt: 0.5, display: 'block' }}>
-                        Available funds
+                        {t('Available funds')}
                     </Typography>
                     <svg className="customer-summary-sparkline" viewBox="0 0 100 25" preserveAspectRatio="none">
                         <path d="M0 15 Q 35 25, 70 8 T 100 16" fill="none" stroke="#f5b942" strokeWidth="2.5" />
@@ -488,12 +491,12 @@ function OverviewSection({
                     <Box className="customer-summary-icon purple">
                         <StarsRoundedIcon />
                     </Box>
-                    <Typography className="customer-summary-label">Loyalty Points</Typography>
+                    <Typography className="customer-summary-label">{t('Loyalty Points')}</Typography>
                     <Typography className="customer-summary-value">
                         {loyalty.points_balance.toLocaleString()}
                     </Typography>
                     <Typography variant="caption" sx={{ color: '#c084fc', fontWeight: 700, mt: 0.5, display: 'block' }}>
-                        Reward points
+                        {t('Reward points')}
                     </Typography>
                     <svg className="customer-summary-sparkline" viewBox="0 0 100 25" preserveAspectRatio="none">
                         <path d="M0 18 Q 40 5, 75 20 T 100 12" fill="none" stroke="#c084fc" strokeWidth="2.5" />
@@ -508,10 +511,10 @@ function OverviewSection({
                     <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
                         <Typography variant="h6" sx={{ fontWeight: 800, color: 'text.primary', display: 'flex', alignItems: 'center', gap: 1 }}>
                             <Box sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: '#f5b942' }} />
-                            Recent Bookings
+                            {t('Recent Bookings')}
                         </Typography>
                         <Button size="small" onClick={() => onNavigate('bookings')} sx={{ color: '#f5b942', fontWeight: 700, textTransform: 'none' }}>
-                            View All →
+                            {t('View All')} →
                         </Button>
                     </Box>
 
@@ -556,7 +559,7 @@ function OverviewSection({
                         </Box>
                     ) : (
                         <Box sx={{ textAlign: 'center', py: 4 }}>
-                            <Typography color="text.secondary">No bookings yet. Pick a movie to get started!</Typography>
+                            <Typography color="text.secondary">{t('No bookings yet. Pick a movie to get started!')}</Typography>
                         </Box>
                     )}
                 </Paper>
@@ -565,7 +568,7 @@ function OverviewSection({
                 <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
                     <Paper className="customer-panel" elevation={0} sx={{ p: 2.5 }}>
                         <Typography variant="h6" sx={{ fontWeight: 800, color: 'text.primary', mb: 2, display: 'flex', alignItems: 'center', gap: 1 }}>
-                            ⚡ Quick Actions
+                            ⚡ {t('Quick Actions')}
                         </Typography>
                         <Box className="customer-quick-action-grid">
                             <Button
@@ -573,28 +576,28 @@ function OverviewSection({
                                 onClick={() => onNavigate('browse')}
                             >
                                 <LocalMoviesRoundedIcon sx={{ fontSize: 28 }} />
-                                Book Ticket
+                                {t('Book Ticket')}
                             </Button>
                             <Button
                                 className="customer-quick-btn"
                                 onClick={() => onNavigate('tickets')}
                             >
                                 <ConfirmationNumberRoundedIcon sx={{ fontSize: 28, color: '#f5b942' }} />
-                                My QR Tickets
+                                {t('My QR Tickets')}
                             </Button>
                             <Button
                                 className="customer-quick-btn"
                                 onClick={() => onNavigate('wallet')}
                             >
                                 <AccountBalanceWalletRoundedIcon sx={{ fontSize: 28, color: '#34d399' }} />
-                                My Wallet
+                                {t('My Wallet')}
                             </Button>
                             <Button
                                 className="customer-quick-btn"
                                 onClick={() => onNavigate('loyalty')}
                             >
                                 <StarsRoundedIcon sx={{ fontSize: 28, color: '#c084fc' }} />
-                                Rewards
+                                {t('Rewards')}
                             </Button>
                         </Box>
                     </Paper>
@@ -603,10 +606,10 @@ function OverviewSection({
                         <Paper className="customer-panel" elevation={0} sx={{ p: 2.5 }}>
                             <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 1.5 }}>
                                 <Typography variant="h6" sx={{ fontWeight: 800, color: 'text.primary' }}>
-                                    🎬 Upcoming Show
+                                    🎬 {t('Upcoming Show')}
                                 </Typography>
                                 <Button size="small" onClick={() => onNavigate('tickets')} sx={{ color: '#f5b942', fontWeight: 700 }}>
-                                    View Seats
+                                    {t('View Seats')}
                                 </Button>
                             </Box>
                             <Box sx={{ p: 2, borderRadius: 2.5, bgcolor: 'rgba(255, 255, 255, 0.04)', border: '1px solid rgba(255, 255, 255, 0.08)' }}>
@@ -649,6 +652,7 @@ function BookingsSection({
     refresh: () => Promise<void>;
     onError: (message: string) => void;
 }) {
+    const { t } = useLanguage();
     const [cancelBooking, setCancelBooking] = useState<CustomerBooking | null>(null);
     const [workingId, setWorkingId] = useState<number | null>(null);
 
@@ -695,12 +699,12 @@ function BookingsSection({
                                 <Stack direction="row" spacing={1} className="customer-booking-actions">
                                     {booking.status === 'pending' && (
                                         <Button size="small" onClick={() => void handlePay(booking)} disabled={workingId !== null}>
-                                            Pay with wallet
+                                            {t('Pay with wallet')}
                                         </Button>
                                     )}
                                     {(booking.status === 'pending' || booking.status === 'confirmed') && (
                                         <Button size="small" color="error" onClick={() => setCancelBooking(booking)} disabled={workingId !== null}>
-                                            Cancel
+                                            {t('Cancel')}
                                         </Button>
                                     )}
                                 </Stack>
@@ -709,19 +713,19 @@ function BookingsSection({
                     ))}
                 </Stack>
             ) : (
-                <EmptyState text="You have not made a booking yet." action={<Button component={Link} to="/" variant="contained">Browse Movies</Button>} />
+                <EmptyState text="You have not made a booking yet." action={<Button component={Link} to="/" variant="contained">{t('Browse Movies')}</Button>} />
             )}
             <Dialog open={Boolean(cancelBooking)} onClose={() => setCancelBooking(null)}>
-                <DialogTitle>Cancel this booking?</DialogTitle>
+                <DialogTitle>{t('Cancel this booking?')}</DialogTitle>
                 <DialogContent>
                     <Typography color="text.secondary">
-                        The cinema cancellation policy applies. Any eligible refund will be added to your wallet.
+                        {t('The cinema cancellation policy applies. Any eligible refund will be added to your wallet.')}
                     </Typography>
                 </DialogContent>
                 <DialogActions>
-                    <Button onClick={() => setCancelBooking(null)}>Keep booking</Button>
+                    <Button onClick={() => setCancelBooking(null)}>{t('Keep booking')}</Button>
                     <Button color="error" onClick={() => void handleCancel()} disabled={workingId !== null}>
-                        {workingId !== null ? 'Cancelling…' : 'Confirm cancellation'}
+                        {t(workingId !== null ? 'Cancelling…' : 'Confirm cancellation')}
                     </Button>
                 </DialogActions>
             </Dialog>
@@ -730,6 +734,7 @@ function BookingsSection({
 }
 
 function BookingSummary({ booking, actions }: { booking: CustomerBooking; actions?: ReactNode }) {
+    const { t } = useLanguage();
     const seats = booking.items
         .map((item) => item.show_seat?.seat)
         .filter((seat): seat is NonNullable<typeof seat> => Boolean(seat))
@@ -748,8 +753,8 @@ function BookingSummary({ booking, actions }: { booking: CustomerBooking; action
                         {formatShowDate(booking.show.show_date)} at {formatShowTime(booking.show.show_date, booking.show.start_time)}
                     </Typography>
                     <Typography color="text.secondary">
-                        {booking.items.length} {booking.items.length === 1 ? 'ticket' : 'tickets'}
-                        {seats ? ` · Seats ${seats}` : ''}
+                        {booking.items.length} {t(booking.items.length === 1 ? 'ticket' : 'tickets')}
+                        {seats ? ` · ${t('Seats')} ${seats}` : ''}
                     </Typography>
                     {booking.expires_at && booking.status === 'pending' && (
                         <Typography className="customer-expiry">Payment due before {formatDateTime(booking.expires_at)}</Typography>
@@ -793,6 +798,7 @@ function TicketCard({
     item: CustomerBooking['items'][number];
     ticket: CustomerTicket;
 }) {
+    const { t } = useLanguage();
     const [showQr, setShowQr] = useState(false);
     const [qrUrl, setQrUrl] = useState('');
     const [error, setError] = useState('');
@@ -824,17 +830,17 @@ function TicketCard({
     return (
         <Card className="customer-ticket-card">
             <CardContent>
-                <Chip size="small" label={ticket.checked_in ? 'Checked in' : ticket.status} />
+                <Chip size="small" label={t(ticket.checked_in ? 'Checked in' : ticket.status)} />
                 <Typography component="h3" className="customer-card-title">{booking.show.movie.title}</Typography>
                 <Typography color="text.secondary">
                     {formatShowDate(booking.show.show_date)} · {formatShowTime(booking.show.show_date, booking.show.start_time)}
                 </Typography>
                 <Typography className="customer-ticket-code">{ticket.ticket_code}</Typography>
                 <Typography color="text.secondary">
-                    Seat {item.show_seat?.seat ? `${item.show_seat.seat.row_label}${item.show_seat.seat.seat_number}` : 'Assigned'}
+                    {t('Seat')} {item.show_seat?.seat ? `${item.show_seat.seat.row_label}${item.show_seat.seat.seat_number}` : t('Assigned')}
                 </Typography>
                 {ticket.checked_in_at && (
-                    <Typography color="text.secondary">Checked in at {formatDateTime(ticket.checked_in_at)}</Typography>
+                    <Typography color="text.secondary">{t('Checked in at')} {formatDateTime(ticket.checked_in_at)}</Typography>
                 )}
                 {error && <Alert severity="error">{error}</Alert>}
                 {showQr && qrUrl && (
@@ -844,7 +850,7 @@ function TicketCard({
                 )}
                 {!ticket.checked_in && ticket.status === 'valid' && (
                     <Button onClick={() => setShowQr((visible) => !visible)}>
-                        {showQr ? 'Hide QR code' : 'Show QR code'}
+                        {t(showQr ? 'Hide QR code' : 'Show QR code')}
                     </Button>
                 )}
             </CardContent>
@@ -899,6 +905,7 @@ function WalletSection({
     transactions: WalletTransaction[];
     onTopUpComplete: () => Promise<void>;
 }) {
+    const { t } = useLanguage();
     const [amount, setAmount] = useState('');
     const [topUpError, setTopUpError] = useState('');
     const [topUpLoading, setTopUpLoading] = useState(false);
@@ -923,16 +930,16 @@ function WalletSection({
         <>
             <Card className="customer-wallet-card">
                 <CardContent>
-                    <Typography className="eyebrow">AVAILABLE BALANCE</Typography>
+                    <Typography className="eyebrow">{t('AVAILABLE BALANCE')}</Typography>
                     <Typography component="h2" className="customer-wallet-balance">
                         {formatMoney(wallet.balance, wallet.currency)}
                     </Typography>
                     <Typography color="text.secondary">
-                        This balance can be used to pay for bookings and receive eligible refunds.
+                        {t('This balance can be used to pay for bookings and receive eligible refunds.')}
                     </Typography>
                     <Box component="form" onSubmit={(event) => void handleTopUp(event)} sx={{ display: 'flex', gap: 1.5, flexWrap: 'wrap', mt: 2 }}>
                         <TextField
-                            label="Top-up amount"
+                            label={t('Top-up amount')}
                             type="number"
                             value={amount}
                             onChange={(event) => setAmount(event.target.value)}
@@ -942,12 +949,12 @@ function WalletSection({
                             size="small"
                         />
                         <Button type="submit" variant="contained" disabled={topUpLoading || !amount}>
-                            {topUpLoading ? 'Processing…' : 'Simulate top-up'}
+                            {t(topUpLoading ? 'Processing…' : 'Simulate top-up')}
                         </Button>
                     </Box>
                     {topUpError && <Alert severity="error" sx={{ mt: 2 }}>{topUpError}</Alert>}
                     <Alert severity="info" sx={{ mt: 2 }}>
-                        Top-ups are simulated for local/testing only; no real payment is processed.
+                        {t('Top-ups are simulated for local/testing only; no real payment is processed.')}
                     </Alert>
                 </CardContent>
             </Card>
@@ -963,7 +970,7 @@ function WalletSection({
                                             {transaction.transaction_type.replaceAll('_', ' ')}
                                         </Typography>
                                         <Typography color="text.secondary">
-                                            {transaction.created_at ? formatDateTime(transaction.created_at) : 'Date unavailable'}
+                                            {transaction.created_at ? formatDateTime(transaction.created_at) : t('Date unavailable')}
                                             {transaction.booking ? ` · ${transaction.booking.booking_reference}` : ''}
                                         </Typography>
                                     </Box>
@@ -984,6 +991,7 @@ function WalletSection({
 }
 
 function RefundsSection({ bookings }: { bookings: CustomerBooking[] }) {
+    const { t } = useLanguage();
     const rows = bookings.flatMap((booking) => [
         ...booking.cancellations.map((cancellation) => ({ booking, cancellation })),
     ]);
@@ -999,12 +1007,12 @@ function RefundsSection({ bookings }: { bookings: CustomerBooking[] }) {
                             <CardContent className="customer-row-content">
                                 <Box>
                                     <Typography component="h3" className="customer-card-title">{booking.show.movie.title}</Typography>
-                                    <Typography color="text.secondary">{booking.booking_reference} · {cancellation.reason || 'No reason provided'}</Typography>
+                                    <Typography color="text.secondary">{booking.booking_reference} · {t(cancellation.reason || 'No reason provided')}</Typography>
                                 </Box>
                                 <Box className="customer-booking-side">
                                     <Chip size="small" label={cancellation.status} />
                                     <Typography className="customer-booking-total">
-                                        Refund {formatMoney(cancellation.refund_amount, booking.currency)}
+                                        {t('Refund')} {formatMoney(cancellation.refund_amount, booking.currency)}
                                     </Typography>
                                 </Box>
                             </CardContent>
@@ -1029,12 +1037,13 @@ function RefundsSection({ bookings }: { bookings: CustomerBooking[] }) {
 }
 
 function RefundCard({ booking, refund }: { booking: CustomerBooking; refund: CustomerRefund }) {
+    const { t } = useLanguage();
     return (
         <Card className="customer-list-card">
             <CardContent className="customer-row-content">
                 <Box>
                     <Typography component="h3" className="customer-card-title">{booking.booking_reference}</Typography>
-                    <Typography color="text.secondary">{refund.reason || 'Booking refund'}</Typography>
+                    <Typography color="text.secondary">{t(refund.reason || 'Booking refund')}</Typography>
                 </Box>
                 <Box className="customer-booking-side">
                     <Chip size="small" label={refund.status} />
@@ -1046,13 +1055,14 @@ function RefundCard({ booking, refund }: { booking: CustomerBooking; refund: Cus
 }
 
 function LoyaltySection({ summary, transactions }: { summary: LoyaltySummary; transactions: LoyaltyTransaction[] }) {
+    const { t } = useLanguage();
     return (
         <>
             <Card className="customer-loyalty-card">
                 <CardContent>
-                    <Typography className="eyebrow">YOUR POINTS BALANCE</Typography>
+                    <Typography className="eyebrow">{t('YOUR POINTS BALANCE')}</Typography>
                     <Typography component="h2" className="customer-wallet-balance">{summary.points_balance}</Typography>
-                    <Typography color="text.secondary">Points used at checkout are shown as redemptions in your activity.</Typography>
+                    <Typography color="text.secondary">{t('Points used at checkout are shown as redemptions in your activity.')}</Typography>
                 </CardContent>
             </Card>
             <Box className="customer-section-spacer">
@@ -1095,13 +1105,14 @@ function NotificationsSection({
     onMarkRead: (notificationId: number) => void;
     onMarkAllRead: () => void;
 }) {
+    const { t } = useLanguage();
     const unreadCount = notifications.filter((notification) => !notification.is_read).length;
 
     return (
         <>
             <Box className="customer-section-heading">
                 <SectionHeading title="Booking and account updates" />
-                {unreadCount > 0 && <Button onClick={onMarkAllRead}>Mark all as read</Button>}
+                {unreadCount > 0 && <Button onClick={onMarkAllRead}>{t('Mark all as read')}</Button>}
             </Box>
             {notifications.length ? (
                 <Stack spacing={1.5}>
@@ -1117,7 +1128,7 @@ function NotificationsSection({
                                 </Box>
                                 {!notification.is_read && (
                                     <Button size="small" onClick={() => onMarkRead(notification.notification_id)}>
-                                        Mark read
+                                        {t('Mark read')}
                                     </Button>
                                 )}
                             </CardContent>
@@ -1138,6 +1149,7 @@ function FavoritesSection({
     favorites: CustomerFavorite[];
     onRemove: (movieId: number) => void;
 }) {
+    const { t } = useLanguage();
     return (
         <>
             <SectionHeading title="Movies you saved" />
@@ -1146,17 +1158,17 @@ function FavoritesSection({
                     {favorites.map((favorite) => (
                         <Card className="customer-favorite-card" key={favorite.favorite_id}>
                             <CardContent>
-                                <Typography className="customer-card-eyebrow">{favorite.movie.genre || 'Movie'}</Typography>
+                                <Typography className="customer-card-eyebrow">{t(favorite.movie.genre || 'Movie')}</Typography>
                                 <Typography component="h3" className="customer-card-title">{favorite.movie.title}</Typography>
                                 <Typography color="text.secondary">{favorite.movie.language} · {favorite.movie.duration} min</Typography>
-                                <Button component={Link} to="/" size="small">Browse showtimes</Button>
-                                <Button size="small" color="error" onClick={() => onRemove(favorite.movie_id)}>Remove</Button>
+                                <Button component={Link} to="/" size="small">{t('Browse showtimes')}</Button>
+                                <Button size="small" color="error" onClick={() => onRemove(favorite.movie_id)}>{t('Remove')}</Button>
                             </CardContent>
                         </Card>
                     ))}
                 </Box>
             ) : (
-                <EmptyState text="Save movies you like from Browse Movies and they will show up here." action={<Button component={Link} to="/" variant="contained">Browse Movies</Button>} />
+                <EmptyState text="Save movies you like from Browse Movies and they will show up here." action={<Button component={Link} to="/" variant="contained">{t('Browse Movies')}</Button>} />
             )}
         </>
     );
@@ -1173,6 +1185,7 @@ function ReviewsSection({
     onSubmitted: () => Promise<void>;
     onError: (message: string) => void;
 }) {
+    const { t } = useLanguage();
     const completedShows = bookings.filter((booking) =>
         booking.status === 'confirmed'
         && new Date(`${booking.show.show_date.slice(0, 10)}T${booking.show.end_time}`).getTime() < Date.now(),
@@ -1185,7 +1198,7 @@ function ReviewsSection({
     async function handleSubmit(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
         if (!showId || !rating) {
-            onError('Choose a completed show and rating before submitting.');
+            onError(t('Choose a completed show and rating before submitting.'));
             return;
         }
 
@@ -1210,7 +1223,7 @@ function ReviewsSection({
                     <TextField
                         select
                         fullWidth
-                        label="Completed show"
+                        label={t('Completed show')}
                         value={showId}
                         InputLabelProps={{ shrink: true }}
                         onChange={(event) => setShowId(event.target.value)}
@@ -1221,20 +1234,20 @@ function ReviewsSection({
                             </MenuItem>
                         ))}
                     </TextField>
-                    <Rating value={rating} onChange={(_, value) => setRating(value)} aria-label="Rating" />
+                    <Rating value={rating} onChange={(_, value) => setRating(value)} aria-label={t('Rating')} />
                     <TextField
                         multiline
                         minRows={3}
-                        label="Your comments"
+                        label={t('Your comments')}
                         value={comment}
                         onChange={(event) => setComment(event.target.value)}
                         inputProps={{ maxLength: 2000 }}
                     />
                     <Button type="submit" variant="contained" disabled={submitting}>
-                        {submitting ? 'Submitting…' : 'Submit review'}
+                        {t(submitting ? 'Submitting…' : 'Submit review')}
                     </Button>
                     <Typography color="text.secondary" variant="body2">
-                        Reviews are checked by the cinema team before they are published.
+                        {t('Reviews are checked by the cinema team before they are published.')}
                     </Typography>
                 </Box>
             )}
@@ -1245,7 +1258,7 @@ function ReviewsSection({
                             <CardContent>
                                 <Typography component="h3" className="customer-card-title">{review.show.movie.title}</Typography>
                                 <Rating value={review.rating} readOnly size="small" />
-                                <Typography>{review.comment || 'No written comment.'}</Typography>
+                                <Typography>{t(review.comment || 'No written comment.')}</Typography>
                                 <Chip size="small" label={review.status} />
                             </CardContent>
                         </Card>
@@ -1271,6 +1284,7 @@ function ProfileSection({
     onUpdated: (user: Awaited<ReturnType<typeof updateCustomerProfile>>) => void;
     onError: (message: string) => void;
 }) {
+    const { t } = useLanguage();
     const [profile, setProfile] = useState({ name, email, phone });
     const [password, setPassword] = useState({ current_password: '', password: '', password_confirmation: '' });
     const [working, setWorking] = useState(false);
@@ -1319,15 +1333,15 @@ function ProfileSection({
         <Stack spacing={3}>
             <Box component="form" className="customer-form-card" onSubmit={(event) => void saveProfile(event)}>
                 <SectionHeading title="Personal information" />
-                <TextField label="Full name" value={profile.name} onChange={(event) => setProfile({ ...profile, name: event.target.value })} required />
-                <TextField label="Email address" type="email" value={profile.email} onChange={(event) => setProfile({ ...profile, email: event.target.value })} required />
-                <TextField label="Phone number" value={profile.phone} onChange={(event) => setProfile({ ...profile, phone: event.target.value })} />
-                <Button type="submit" variant="contained" disabled={working}>Save profile</Button>
+                <TextField label={t('Full name')} value={profile.name} onChange={(event) => setProfile({ ...profile, name: event.target.value })} required />
+                <TextField label={t('Email address')} type="email" value={profile.email} onChange={(event) => setProfile({ ...profile, email: event.target.value })} required />
+                <TextField label={t('Phone number')} value={profile.phone} onChange={(event) => setProfile({ ...profile, phone: event.target.value })} />
+                <Button type="submit" variant="contained" disabled={working}>{t('Save profile')}</Button>
             </Box>
             <Box component="form" className="customer-form-card" onSubmit={(event) => void savePassword(event)}>
                 <SectionHeading title="Change password" />
                 <TextField
-                    label="Current password"
+                    label={t('Current password')}
                     type={showCurrentPassword ? 'text' : 'password'}
                     autoComplete="current-password"
                     value={password.current_password}
@@ -1337,7 +1351,7 @@ function ProfileSection({
                         endAdornment: (
                             <InputAdornment position="end">
                                 <IconButton
-                                    aria-label={showCurrentPassword ? 'Hide password' : 'Show password'}
+                                    aria-label={t(showCurrentPassword ? 'Hide password' : 'Show password')}
                                     onClick={() => setShowCurrentPassword((prev) => !prev)}
                                     edge="end"
                                 >
@@ -1348,7 +1362,7 @@ function ProfileSection({
                     }}
                 />
                 <TextField
-                    label="New password"
+                    label={t('New password')}
                     type={showNewPassword ? 'text' : 'password'}
                     autoComplete="new-password"
                     value={password.password}
@@ -1358,7 +1372,7 @@ function ProfileSection({
                         endAdornment: (
                             <InputAdornment position="end">
                                 <IconButton
-                                    aria-label={showNewPassword ? 'Hide password' : 'Show password'}
+                                    aria-label={t(showNewPassword ? 'Hide password' : 'Show password')}
                                     onClick={() => setShowNewPassword((prev) => !prev)}
                                     edge="end"
                                 >
@@ -1369,7 +1383,7 @@ function ProfileSection({
                     }}
                 />
                 <TextField
-                    label="Confirm new password"
+                    label={t('Confirm new password')}
                     type={showConfirmPassword ? 'text' : 'password'}
                     autoComplete="new-password"
                     value={password.password_confirmation}
@@ -1379,7 +1393,7 @@ function ProfileSection({
                         endAdornment: (
                             <InputAdornment position="end">
                                 <IconButton
-                                    aria-label={showConfirmPassword ? 'Hide password' : 'Show password'}
+                                    aria-label={t(showConfirmPassword ? 'Hide password' : 'Show password')}
                                     onClick={() => setShowConfirmPassword((prev) => !prev)}
                                     edge="end"
                                 >
@@ -1389,7 +1403,7 @@ function ProfileSection({
                         ),
                     }}
                 />
-                <Button type="submit" variant="outlined" disabled={working}>Update password</Button>
+                <Button type="submit" variant="outlined" disabled={working}>{t('Update password')}</Button>
             </Box>
             {message && <Alert severity="success">{message}</Alert>}
         </Stack>
@@ -1397,13 +1411,15 @@ function ProfileSection({
 }
 
 function SectionHeading({ title }: { title: string }) {
-    return <Typography component="h2" className="customer-panel-title">{title}</Typography>;
+    const { t } = useLanguage();
+    return <Typography component="h2" className="customer-panel-title">{t(title)}</Typography>;
 }
 
 function EmptyState({ text, action }: { text: string; action?: ReactNode }) {
+    const { t } = useLanguage();
     return (
         <Box className="customer-empty">
-            <Typography color="text.secondary">{text}</Typography>
+            <Typography color="text.secondary">{t(text)}</Typography>
             {action}
         </Box>
     );
